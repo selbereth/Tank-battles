@@ -227,7 +227,7 @@ button{touch-action:manipulation}
       <div><button type="button" class="macct" data-go="account">👤 <span id="mAcct">Log in or save</span> <small>(optional)</small></button></div>
       <button type="button" class="mplay" id="mPlay">▶ PLAY</button>
       <div class="mgrid">
-        <button type="button" data-go="story" hidden><span class="mi">📜</span>Story mode</button>
+        <button type="button" data-go="story"><span class="mi">📜</span>Story mode</button>
         <button type="button" data-go="levels"><span class="mi">🗺️</span>Pick a level</button>
         <button type="button" data-go="build"><span class="mi">🔧</span>Build your tank</button>
         <button type="button" data-go="shop"><span class="mi">🛒</span>Upgrade shop</button>
@@ -2021,7 +2021,7 @@ function applyAdmin(){
   const u=store.get('tank-user',null), byName=!!(u && String(u.name).toLowerCase()==='liam_the_owner');   // logging in as Liam_the_owner turns the admin tools on
   isAdmin = adminByCode || adminByAccount || byName;
   adminMove=isAdmin; autoMove = canAuto() ? store.get('tank-automove',true) : false; showMove();
-  { const sb=document.querySelector('[data-go=story]'); if(sb) sb.hidden=!byName; }   // Story mode is still being made: only Liam_the_owner sees it for now
+  { const sb=document.querySelector('[data-go=story]'); if(sb) sb.hidden=false; }   // Story mode is open to everyone
   document.getElementById('adminPanel').hidden=!isAdmin;
   document.getElementById('resetWallsBtn').hidden=!isAdmin;
   document.getElementById('admLogout').hidden=!adminByCode || adminByAccount || byName;
