@@ -98,6 +98,12 @@ button{touch-action:manipulation}
 .tp-grp{--k:min(62px,14.5vw);pointer-events:auto;display:grid;grid-template-columns:repeat(3,var(--k));grid-template-rows:repeat(2,var(--k));gap:5px}.tp-grp[hidden]{display:none}
 .tp-grp button{width:var(--k);height:var(--k);padding:0;font-size:22px;border-radius:14px;opacity:.88;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tp-grp button.fire{background:#e0402c;color:#fff;border-color:#e0402c}.tp-grp button.on{background:var(--fg);color:var(--bg)}.tp-grp .tp-tag{grid-column:3;grid-row:1;align-self:center;text-align:center;font:700 12px var(--body);color:var(--fg);background:var(--panel);border-radius:8px;padding:2px 0}
+.mgrid [data-go=story][hidden]{display:none}.storybox{position:fixed;inset:0;z-index:120;background:rgba(10,14,8,.9);display:flex;align-items:flex-end;justify-content:center;padding:16px}.storybox[hidden]{display:none}
+.sb-in{width:min(720px,100%);background:#1d2612;color:#fff;border:3px solid #ffd23f;border-radius:16px;padding:16px 18px;margin-bottom:6vh;display:grid;grid-template-columns:auto 1fr;gap:6px 14px}
+.sb-face{font-size:60px;line-height:1;grid-row:1/3;align-self:start}.sb-who{font-weight:800;color:#ffd23f;font-size:18px}
+.sb-text{font-size:18px;line-height:1.45;min-height:5.2em;margin:0}.sb-act{grid-column:1/3;display:flex;justify-content:space-between;align-items:center;gap:8px}.sb-dots{opacity:.6;font-size:13px}
+.sb-act button{font:700 16px var(--body);border-radius:10px;padding:8px 16px;border:2px solid #fff6;background:#0004;color:#fff;cursor:pointer}.sb-act .primary{background:#ffd23f;color:#222;border-color:#ffd23f}
+.chap{display:flex;gap:10px;align-items:center;text-align:left;width:100%}.chap .cn{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#4f6b2c;color:#fff}.chap.lock{opacity:.55}.chap small{display:block}
 .screen{display:flex;flex-direction:column;gap:16px}.screen[hidden]{display:none}
 .scr-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.backbtn{font-weight:700}.scr-hint{color:var(--muted);font-size:13px}.scr-pts{margin:0;font-weight:600}
 .invite{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:rgba(0,0,0,.6);padding:16px}.invite[hidden]{display:none}
@@ -208,14 +214,20 @@ button{touch-action:manipulation}
 </style>
 
 <div class="wrap">
+  <div class="storybox" id="storyBox" role="dialog" aria-modal="true" aria-label="Story" hidden>
+    <div class="sb-in"><div class="sb-face" id="sbFace">🤖</div><div><div class="sb-who" id="sbWho"></div><p class="sb-text" id="sbText"></p></div>
+      <div class="sb-act"><button type="button" id="sbSkip">Skip ⏭</button><span class="sb-dots" id="sbDots"></span><button type="button" class="primary" id="sbNext">Next ▶</button></div></div>
+  </div>
   <div class="menu" id="menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
     <div class="menu-in">
       <h1 id="menuTitle">Tank Battles 1</h1>
       <p class="msub">Build a tank brain, then watch it battle!</p>
+      <div id="dec1Sign" hidden style="margin:6px auto 10px;padding:8px 14px;max-width:340px;border:3px solid #ffd54a;border-radius:12px;background:#3a2c00;color:#ffe9a0;font-weight:700;text-align:center">⏳ <span id="dec1Txt"></span></div>
       <div class="mstats"><span id="mLvl">Level 1</span><span id="mPl">Player level 1</span><span id="mPts">0 points</span></div>
       <div><button type="button" class="macct" data-go="account">👤 <span id="mAcct">Log in or save</span> <small>(optional)</small></button></div>
       <button type="button" class="mplay" id="mPlay">▶ PLAY</button>
       <div class="mgrid">
+        <button type="button" data-go="story" hidden><span class="mi">📜</span>Story mode</button>
         <button type="button" data-go="levels"><span class="mi">🗺️</span>Pick a level</button>
         <button type="button" data-go="build"><span class="mi">🔧</span>Build your tank</button>
         <button type="button" data-go="shop"><span class="mi">🛒</span>Upgrade shop</button>
@@ -268,7 +280,7 @@ button{touch-action:manipulation}
     <button id="pauseBtn" type="button" aria-pressed="false">Pause</button>
     <button id="resetWallsBtn" type="button">Reset walls</button>
     <button id="autoBtn" type="button" aria-pressed="true">Auto start: on</button>
-    <button id="moveBtn" type="button" aria-pressed="true">Auto move: on</button>
+    <button id="moveBtn" type="button" aria-pressed="false">🔒 Auto move (win Story chapter 5)</button>
     <button id="tutBtn" type="button">Tutorial</button>
     <div class="speed" role="group" aria-label="Game speed">
       <span>Speed</span>
@@ -385,6 +397,13 @@ button{touch-action:manipulation}
   </div>
 
 </section>
+<section class="screen" data-screen="story" hidden>
+  <div class="scr-top"><button type="button" class="backbtn" data-back>← Back to menu</button><span class="scr-hint">or press Esc</span></div>
+  <h2 id="secStory">Story mode: The Crazy Invasion</h2>
+  <p class="note" id="storyNote">Wild bots are attacking Tank Town, and they are acting crazy! Help Sparky and find out why. Win every chapter to earn tank money and new tanks.</p>
+  <div class="ed-actions"><button type="button" class="primary" id="storyGo">▶ Continue the story</button><button type="button" id="storyReset">Start over</button></div>
+  <div class="shop" id="storyList"></div>
+</section>
 <section class="screen" data-screen="tours" hidden>
   <div class="scr-top"><button type="button" class="backbtn" data-back>← Back to menu</button><span class="scr-hint">or press Esc</span></div>
   <h2 id="secTours">Tournaments</h2>
@@ -396,7 +415,7 @@ button{touch-action:manipulation}
   <div class="scr-top"><button type="button" class="backbtn" data-back>← Back to menu</button><span class="scr-hint">or press Esc</span></div>
   <p class="scr-pts">You have <b class="ptsMirror">0</b> points.</p>
   <h2 id="secShop">Upgrade shop</h2>
-  <p class="note">Buy an ability your tank keeps for the whole battle, for the next few battles. It starts with your next battle. Beat level 301 to unlock Super tank here!</p>
+  <p class="note">Buy an ability your tank keeps for the whole battle, for the next few battles. It starts with your next battle. Win Story chapter 5 to unlock <b>Auto move</b>. Beat level 301 to unlock Super tank here!</p>
   <div class="shop" id="shop"></div>
   <h2 id="secTankStore">Mystery tank store</h2>
   <p class="note tmline">🪙 You have <b class="tmMirror">0</b> tank money. Tanks cost tank money, not points. Swap points for tank money here:</p>
@@ -464,7 +483,7 @@ button{touch-action:manipulation}
 <section class="screen" data-screen="build" hidden>
   <div class="scr-top"><button type="button" class="backbtn" data-back>← Back to menu</button><span class="scr-hint">or press Esc</span></div>
   <h2 id="secBuild">Build your tank</h2>
-  <p class="note">Your tank checks its rules from top to bottom many times every second. If two rules both say how to drive, the higher one wins. Changes work right away, even in the middle of a fight. Stuck? Load a ready-made brain below and change it to make it your own (loading replaces your rules).</p>
+  <p class="note">Your tank checks its rules from top to bottom many times every second, but only when <b>Auto move</b> is unlocked (win Story chapter 5) and on. Until then, you drive with the mouse. If two rules both say how to drive, the higher one wins. Changes work right away, even in the middle of a fight. Stuck? Load a ready-made brain below and change it to make it your own (loading replaces your rules).</p>
   <div class="editor" id="editor">
     <div class="ed-top">
       <label class="ed-name">Name <input id="myName" type="text" maxlength="14" autocomplete="off"></label>
@@ -517,7 +536,8 @@ const MAPS = [
   { name:'Jungle', ground:'#5a8442', grid:'#527a3c', wall:'#3b2b1a', top:'#2f6b2a', walls:[
     {x:200,y:140,w:36,h:36},{x:260,y:420,w:36,h:36},{x:330,y:250,w:36,h:36},{x:420,y:150,w:36,h:36},
     {x:430,y:400,w:36,h:36},{x:520,y:320,w:36,h:36},{x:560,y:200,w:36,h:36},{x:600,y:470,w:36,h:36},
-    {x:640,y:110,w:36,h:36},{x:740,y:330,w:36,h:36},{x:770,y:190,w:36,h:36},{x:180,y:290,w:36,h:36}]},
+    {x:640,y:110,w:36,h:36},{x:740,y:330,w:36,h:36},{x:770,y:190,w:36,h:36},{x:180,y:290,w:36,h:36}],
+    bushes:[{x:290,y:340,r:38},{x:470,y:250,r:38},{x:330,y:110,r:38},{x:650,y:250,r:38},{x:690,y:430,r:38},{x:250,y:230,r:38},{x:160,y:430,r:38},{x:300,y:520,r:38}]},
   { name:'City Streets', ground:'#6d7075', grid:'#777a7f', wall:'#3c4048', top:'#5a616d', walls:[
     {x:180,y:110,w:110,h:80},{x:420,y:110,w:110,h:80},{x:660,y:110,w:110,h:80},
     {x:180,y:410,w:110,h:80},{x:420,y:410,w:110,h:80},{x:660,y:410,w:110,h:80},
@@ -934,6 +954,11 @@ function renderProg(){
   });
   // shop
   const sb=document.getElementById('shop'); sb.innerHTML='';
+  { const own=storyUnlock();   // Auto move: unlocked by Story mode
+    const row=document.createElement('div'); row.className='shopitem';
+    row.innerHTML=`<span class="chip" style="background:#4f6b2c">AUTO</span><span class="si-text"><b>Auto move</b><small>${own?'Unlocked! Your tank drives itself with its rules, in every mode. Switch it on or off above the arena.':'Win Story mode chapter 5 to unlock it. Then your tank can drive itself everywhere!'}</small></span>`;
+    const buy=document.createElement('button'); buy.type='button'; buy.textContent=own?'Unlocked':'🔒 Story'; buy.disabled=true;
+    row.appendChild(buy); sb.appendChild(row); }
   for(const a of ABILITIES){ if(!SHOP[a.id]) continue;
     const left=prog.perks[a.id]||0, cost=SHOP[a.id];
     const row=document.createElement('div'); row.className='shopitem';
@@ -1039,6 +1064,11 @@ function startLevel(){
       plan=[{type:TYPES[duo.p2type], hp:200, cool:28, spd:1, aim:.12, dmg:1, label:net.role?'FRIEND':'PLAYER 2'}];
     }
     hz={mines:true,strikes:true};
+  } else if(mode==='story'){
+    const C=STORY[storyCh]; diff=C.lv; curMap=MAPS[C.map]; plan=levelPlan(C.lv);
+    if(C.boss && plan[0]) plan[0]={...plan[0], label:C.boss.name};
+    intro='Chapter '+(storyCh+1)+': '+C.title; intro2=C.boss?'vs '+C.boss.name:null; label='Story · '+C.title; num='Chapter '+(storyCh+1);
+    hz={mines:true,strikes:true};
   } else if(mode==='custom'){
     const PL=playerLevel(); diff=Math.min(cust.strength,maxStrength()); plan=customPlan(); curMap=MAPS[cust.map];
     intro='Custom battle'; label='Custom · '+curMap.name; num='Custom';
@@ -1075,6 +1105,7 @@ function startLevel(){
     for(const [t,i] of bots){ const j=i-1, pOld=j<3?1:0.6/(j-2); if(t.boss || ((lv*37+j*101)%100)/100 >= pOld) pick(t,i); }
     if(lv>=16 && !bots.some(([t])=>t.crazy)){ const c=bots.filter(([t,i])=>i-1>=3)[0] || bots[bots.length-1]; if(c) pick(c[0],c[1]); }   // always at least one
   })();
+  if(mode==='story'){ const C=STORY[storyCh]; if(C.boss) tanks.forEach(t=>{ if(t.team==='bot' && t.boss){ const P=SPECIAL_TANKS[C.boss.look]; t.type=Object.assign({},t.type,{color:P.color}); t.look=LOOKS[C.boss.look]; t.label=C.boss.name; } }); }
   // Bots fight back harder when your tank has lots of abilities switched on, and they get abilities of their own as levels go up.
   if(!fairMode()){
     const k=you.perks.size, hp=id=>you.perks.has(id), f=(hp('rapid')?3:1)*(hp('triple')?2:1)*(hp('big')?1.75:1)*(hp('giant')?2:1)*(hp('homing')?1.3:1)*(hp('freeze')?1.3:1)*(hp('bouncy')?1.1:1), lv=Math.min(diff,MAX_LEVEL), BOT_POOL=['rapid','homing','triple','big','speed','bouncy','giant','freeze'];
@@ -1138,9 +1169,13 @@ function navAngle(me,tx,ty){
 }
 const foes = (me) => tanks.filter(o=>o!==me && o.alive && o.team!==me.team);
 
+// Bushes (Jungle): a tank sitting in a bush can't be seen by enemies unless they are close. Bullets fly through bushes.
+const BUSH_SEE=130;
+const bushOf=t=>{ const bs=curMap.bushes; if(!bs) return null; for(const b of bs) if(Math.hypot(t.x-b.x,t.y-b.y)<b.r-4) return b; return null; };
 function sense(me){
   let enemy=null, radar=null;
   for(const o of foes(me)){
+    if(bushOf(o) && Math.hypot(o.x-me.x,o.y-me.y)>BUSH_SEE) continue;   // hiding in a bush
     if(hasP(o,'ghost') && Math.hypot(o.x-me.x,o.y-me.y)>200) continue;   // Ghost hides you, but not when an enemy is close
     const dist=Math.hypot(o.x-me.x,o.y-me.y), angle=Math.atan2(o.y-me.y,o.x-me.x);
     const tt=dist/8, lead=Math.atan2(o.y+(o.vy||0)*tt-me.y, o.x+(o.vx||0)*tt-me.x);
@@ -1334,6 +1369,16 @@ function checkEnd(){
     if(you.alive && tour.round<3){ award(15); text.textContent='Round '+tour.round+' won!'; sub.textContent='+15 points. Next: round '+(tour.round+1)+(tour.round+1===3?', the Champion boss!':'.'); btn.textContent='Next round'; btn.dataset.next='tround'; }
     else if(you.alive){ prog.cups[tour.tier]=(prog.cups[tour.tier]||0)+1; award(T.prize); text.textContent=T.name+' won!'; sub.textContent='Champion! +'+T.prize+' points.'; btn.textContent='Back to the levels'; btn.dataset.next='campaign'; }
     else { text.textContent='Knocked out in round '+tour.round; sub.textContent='Try the '+T.name+' again from round 1.'; btn.textContent='Try again'; btn.dataset.next='trestart'; }
+  } else if(mode==='story'){
+    const C=STORY[storyCh], last=storyCh===STORY.length-1;
+    if(you.alive){
+      const sv=storySave(); let extra='';
+      if(sv.done<=storyCh){ sv.done=storyCh+1; store.set('tank-story',sv); if(storyCh===4){ store.set('tank-automove',true); extra=' AUTO MOVE unlocked! Your tank can drive itself now (every mode).'; showMove(); } setTM(getTM()+C.reward.tm); extra+=' +'+C.reward.tm+' 🪙 tank money!'; award(30+storyCh*10);
+        if(C.reward.tank){ const o=ownedTanks(); if(!o.includes(C.reward.tank)) store.set('tank-owned',[...o,C.reward.tank]); extra+=' NEW TANK: '+SPECIAL_TANKS[C.reward.tank].name+'! Use it from the Tank store.'; renderTankStore(); } }
+      else extra=' (You already got this chapter\'s rewards.)';
+      text.textContent= last ? 'THE END! Dr. Crazy is your friend now!' : 'Chapter '+(storyCh+1)+' cleared!'; sub.textContent=C.win+extra;
+      btn.textContent= last ? 'Back to the story' : 'Next chapter ▶'; btn.dataset.next= last ? 'storyend' : 'storynext';
+    } else { text.textContent='Your tank was destroyed'; sub.textContent='Try this chapter again. Tip: visit the shop, or get a stronger tank, then come back!'; btn.textContent='Try again'; btn.dataset.next='retry'; }
   } else if(mode==='duo' && duo.coop){
     if(botsLeft===0){ text.textContent='TEAM WINS! Team level '+duo.lvl+' cleared!'; sub.textContent='Next: team level '+(duo.lvl+1)+(duo.lvl%5===4?', a BOSS!':'.'); btn.textContent='Next team level'; btn.dataset.next='coopup'; }
     else { text.textContent='Both tanks destroyed'; sub.textContent='Try team level '+duo.lvl+' again together.'; btn.textContent='Try again'; btn.dataset.next='retry'; }
@@ -1491,6 +1536,28 @@ function xmasSnow(){ ctx.fillStyle='#fff'; ctx.globalAlpha=.85;
   for(const f of FLAKES){ f.y+=f.v; f.x+=Math.sin((f.y+f.s*50)/40)*.5; if(f.y>H+4){ f.y=-4; f.x=Math.random()*W; } ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,TAU); ctx.fill(); }
   ctx.globalAlpha=1; const n=Math.floor(W/24); for(let k=0;k<=n;k++){ const x=k*24+6; bulb(x,5+Math.abs(Math.sin(k*.9))*7,k,3.2); bulb(x,H-6-Math.abs(Math.sin(k*.9))*7,k+2,3.2); }
   const m=Math.floor(H/24); for(let k=1;k<m;k++){ const y=k*24; bulb(5+Math.abs(Math.sin(k*.9))*7,y,k+1,3.2); bulb(W-5-Math.abs(Math.sin(k*.9))*7,y,k+3,3.2); } }
+function drawTree(w){
+  const cx=w.x+w.w/2, cy=w.y+w.h/2;
+  ctx.fillStyle='#00000026'; ctx.beginPath(); ctx.ellipse(cx+4,cy+6,27,22,0,0,TAU); ctx.fill();
+  ctx.fillStyle='#5b3d1e'; ctx.fillRect(cx-8,cy-8,16,16);
+  ctx.fillStyle='#1f5a22'; ctx.beginPath(); ctx.arc(cx,cy,26,0,TAU); ctx.fill();
+  ctx.fillStyle='#2f7d2f'; for(const [dx,dy,r] of [[-9,-8,13],[9,-5,12],[-3,9,13],[8,9,9]]){ ctx.beginPath(); ctx.arc(cx+dx,cy+dy,r,0,TAU); ctx.fill(); }
+  ctx.fillStyle='#4aa145'; ctx.beginPath(); ctx.arc(cx-8,cy-11,6,0,TAU); ctx.fill();
+}
+const bushBlobs=[[0,0,.62],[-.45,-.2,.42],[.42,-.25,.42],[-.15,.45,.4],[.4,.35,.38],[-.5,.3,.34],[.05,-.5,.36]];
+function drawBushes(){
+  const bs=curMap.bushes; if(!bs) return;
+  const you=tanks[0];
+  for(const b of bs){
+    // see-through if you are inside, or if a bot in the bush is close to you
+    const seeThru=tanks.some(t=>t.alive && Math.hypot(t.x-b.x,t.y-b.y)<b.r-4 && (t.team==='you' || (you && you.alive && Math.hypot(t.x-you.x,t.y-you.y)<BUSH_SEE)));
+    ctx.globalAlpha=seeThru?.42:.96;
+    ctx.fillStyle='#2c7a30'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,TAU); ctx.fill();
+    ctx.fillStyle='#3f9a3c'; for(const [dx,dy,k] of bushBlobs){ ctx.beginPath(); ctx.arc(b.x+dx*b.r,b.y+dy*b.r,k*b.r,0,TAU); ctx.fill(); }
+    ctx.fillStyle='#e8445a'; for(const [dx,dy] of [[-.3,-.1],[.3,.2],[0,.45],[.1,-.4]]){ ctx.beginPath(); ctx.arc(b.x+dx*b.r,b.y+dy*b.r,2.2,0,TAU); ctx.fill(); }   // berries
+    ctx.globalAlpha=1;
+  }
+}
 function draw(){
   const mp=curMap;
   const ground=mp.ground||css('--ground'), grid=mp.grid||css('--ground-grid'), wall=mp.wall||css('--wall'), wallTop=mp.top||css('--wall-top');
@@ -1498,7 +1565,9 @@ function draw(){
   ctx.strokeStyle=grid; ctx.lineWidth=1;
   for(let x=40;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
   for(let y=40;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-  for(const w of WALLS){ ctx.fillStyle=wall; ctx.fillRect(w.x,w.y,w.w,w.h); ctx.fillStyle=wallTop; ctx.fillRect(w.x+3,w.y+3,w.w-6,w.h-6);
+  for(const w of WALLS){
+    if(mp.name==='Jungle' && w.w===36 && w.h===36){ drawTree(w); continue; }   // the Jungle walls are trees
+    ctx.fillStyle=wall; ctx.fillRect(w.x,w.y,w.w,w.h); ctx.fillStyle=wallTop; ctx.fillRect(w.x+3,w.y+3,w.w-6,w.h-6);
     if(weak.has(w)){ // weak walls are cracked
       ctx.strokeStyle='#2b2b2b'; ctx.lineWidth=2; ctx.beginPath();
       const L=Math.max(w.w,w.h), hz=w.w>w.h;
@@ -1513,6 +1582,7 @@ function draw(){
     ctx.fillStyle = b.freeze ? '#7fe3ff' : b.homing ? '#ff5a5a' : b.r>4 ? b.owner.type.color : '#1b1b1b';
     ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,TAU); ctx.fill();
   }
+  drawBushes();
   for(const s of sparks){ ctx.globalAlpha=Math.max(0,s.life/s.max); ctx.fillStyle=s.col; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,TAU); ctx.fill(); }
   ctx.globalAlpha=1;
   ctx.textAlign='center';
@@ -1619,11 +1689,21 @@ function grabAt(x,y){
   return null;
 }
 // Mouse mode state
-let autoMove = store.get('tank-automove', true);
+const MOVE_COST=100;   // points to unlock Auto move in the shop
+let adminMove=false;   // admins can use Auto move without buying it
+const storyUnlock=()=>{ const v=store.get('tank-story',null); return !!store.get('tank-moveunlock',false) || !!(v && v.done>=5); };   // Auto move is unlocked by finishing Story chapter 5
+const canAuto=()=>adminMove || storyUnlock();
+let autoMove = storyUnlock() && store.get('tank-automove', true);
 const mouse = {x:0, y:0, in:false, down:false};
 const moveBtn=document.getElementById('moveBtn');
-function showMove(){ moveBtn.setAttribute('aria-pressed', autoMove); moveBtn.textContent='Auto move: '+(autoMove?'on':'off'); document.getElementById('mouseHint').hidden=autoMove; cv.style.cursor = autoMove ? 'default' : 'crosshair'; cv.style.touchAction = autoMove ? '' : 'none'; }
-moveBtn.onclick=()=>{ autoMove=!autoMove; store.set('tank-automove',autoMove); mouse.down=false; showMove(); };
+// Countdown sign: shows "N day(s) till Dec 1" and disappears on Dec 1 (local time)
+(function(){ const el=document.getElementById('dec1Sign'); if(!el) return;
+  const now=new Date(), target=new Date(2026,11,1);   // Dec 1, 2026 00:00 local
+  const days=Math.ceil((target-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5);
+  if(now<target && days>=1){ document.getElementById('dec1Txt').textContent=days+(days===1?' day':' days')+' till Dec 1!'; el.hidden=false; } })();
+function showMove(){ if(!canAuto()) autoMove=false; moveBtn.setAttribute('aria-pressed', autoMove); moveBtn.textContent= canAuto() ? 'Auto move: '+(autoMove?'on':'off') : '🔒 Auto move (win Story chapter 5)';
+  const mh=document.getElementById('mouseHint'); mh.hidden=autoMove; mh.innerHTML= canAuto() ? "🖱️ <b>Mouse mode:</b> your tank drives to your mouse and aims at it. Hold the mouse button (or your finger) to shoot. Press <b>Auto move</b> to let your tank's rules drive again." : "🖱️ <b>You drive!</b> Your tank drives to your mouse and aims at it. Hold the mouse button (or your finger) to shoot. Want your tank to drive itself with its rules? Win <b>Story mode</b> chapter 5 to unlock <b>Auto move</b>."; cv.style.cursor = autoMove ? 'default' : 'crosshair'; cv.style.touchAction = autoMove ? '' : 'none'; }
+moveBtn.onclick=()=>{ if(!canAuto()){ showScreen('shop'); return; } autoMove=!autoMove; store.set('tank-automove',autoMove); mouse.down=false; showMove(); };
 showMove();
 cv.addEventListener('pointerenter',e=>{ const p=toArena(e); mouse.x=p.x; mouse.y=p.y; mouse.in=true; });
 cv.addEventListener('pointerleave',()=>{ mouse.in=false; mouse.down=false; });
@@ -1940,6 +2020,8 @@ const admSel=document.getElementById('admSel'), admAb=document.getElementById('a
 function applyAdmin(){
   const u=store.get('tank-user',null), byName=!!(u && String(u.name).toLowerCase()==='liam_the_owner');   // logging in as Liam_the_owner turns the admin tools on
   isAdmin = adminByCode || adminByAccount || byName;
+  adminMove=isAdmin; autoMove = canAuto() ? store.get('tank-automove',true) : false; showMove();
+  { const sb=document.querySelector('[data-go=story]'); if(sb) sb.hidden=!byName; }   // Story mode is still being made: only Liam_the_owner sees it for now
   document.getElementById('adminPanel').hidden=!isAdmin;
   document.getElementById('resetWallsBtn').hidden=!isAdmin;
   document.getElementById('admLogout').hidden=!adminByCode || adminByAccount || byName;
@@ -2018,6 +2100,8 @@ document.getElementById('lockBtn').onclick=async e=>{
 document.getElementById('restartBtn').onclick=()=>{ mode='campaign'; level=1; startLevel(); };
 document.getElementById('nextBtn').onclick=e=>{
   const nx=e.currentTarget.dataset.next;
+  if(nx==='storynext'){ storyBegin(storyCh+1); return; }
+  if(nx==='storyend'){ document.getElementById('banner').hidden=true; stopCountdown(); mode='campaign'; menuClose(); showScreen('story'); return; }
   if(nx==='up') level=Math.min(MAX_LEVEL,level+1);
   else if(nx==='tround') tour.round++;
   else if(nx==='trestart') tour.round=1;
@@ -2285,7 +2369,7 @@ document.getElementById('netLeave').onclick=()=>{ netStatus(''); netReset(); };
 (()=>{ if(window.claude && window.claude.use) document.getElementById('netWhere').hidden=false; })();
 
 // ---------- Account: username + password, and save codes that bring your stuff back anywhere ----------
-const SAVE_KEYS=['tank-prog','tank-best','tank-level','tank-choice','tank-custom','tank-cust','tank-auto','tank-automove','tank-tutorial','tank-super','tank-super-owned','tank-beat301','tank-mytank-backup','tank-owned','tank-money','tank-genmaps','tank-user'];
+const SAVE_KEYS=['tank-prog','tank-best','tank-level','tank-choice','tank-custom','tank-cust','tank-auto','tank-automove','tank-moveunlock','tank-tutorial','tank-super','tank-super-owned','tank-beat301','tank-mytank-backup','tank-owned','tank-money','tank-story','tank-genmaps','tank-user'];
 const acMsg=t=>{ document.getElementById('acMsg').textContent=t; };
 const acB64={ enc:u8=>{ let s=''; for(let i=0;i<u8.length;i+=8192) s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); },
   dec:t=>{ const s=atob(t.replace(/-/g,'+').replace(/_/g,'/')); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; } };
@@ -2339,21 +2423,21 @@ acShow();
 
 // ---------- Tutorial: arrows point at what to click; shows the first time, Skip any time ----------
 const TUT=[
-  [null,'Welcome to Tank Battles 1! 🎉 Tanks here fight all by themselves. You decide how your tank thinks, then watch it battle. This quick tour shows you what to click.'],
+  [null,'Welcome to Tank Battles 1! 🎉 At first YOU drive your tank with the mouse (or your finger). Later you can unlock Auto move and teach your tank to fight all by itself. This quick tour shows you what to click.'],
   ['#menuBtn','Press Menu any time to go back to the start menu and pick what you want to do.'],
-  ['#cv','This is the arena. Your tank starts on the left. Destroy all the bot tanks to win and go up a level. Every 5th level has a BOSS!'],
+  ['#cv','This is the arena. Your tank starts on the left. Move the mouse to drive and hold the mouse button to shoot. Destroy all the bot tanks to win and go up a level. Every 5th level has a BOSS!'],
   ['#lvlPick','Go back to any level you have reached. Pick it here and press Play this level.'],
-  ['.controls','Pause the battle, or make it faster with 1×, 2× and 4×. Turn Auto move off to drive your tank with your mouse!'],
+  ['.controls','Pause the battle, or make it faster with 1×, 2× and 4×. The Auto move button is locked at first. Win Story mode chapter 5 and your tank can drive itself everywhere!'],
   ['.prog','Winning gives you points. Points raise your player level, which unlocks tournaments and more cool stuff.'],
-  ['#shop','Spend your points here on upgrades that stay on for a few battles.'],
-  ['#addRule','Build your own tank! Press + Add rule, then pick WHEN something happens and what your tank should DO.'],
+  ['#shop','Spend your points here. Unlock Auto move first (100 points), then buy upgrades that stay on for a few battles.'],
+  ['#addRule','Build your own tank brain! It drives your tank when Auto move is unlocked and on. Press + Add rule, then pick WHEN something happens and what your tank should DO.'],
   ['.preset','Not sure where to start? Pick a ready-made brain, load it, and change it however you like.'],
   ['#useMine','When your tank is ready, press this to send it into battle.'],
   ['#cards','Or pick one of these tanks to be yours. Each one fights in its own way.'],
   [null,'That\'s it, commander! Press the Tutorial button any time to see this again. Good luck! 💥'],
 ];
 let tutOn=false, tutI=0, menuOn=false; var screen='battle';
-function showScreen(n){ screen=n; document.querySelectorAll('.screen').forEach(x=>x.hidden=x.dataset.screen!==n); window.scrollTo({top:0,behavior:'instant'}); }
+function showScreen(n){ screen=n; if(n==='story' && typeof renderStory==='function') renderStory(); document.querySelectorAll('.screen').forEach(x=>x.hidden=x.dataset.screen!==n); window.scrollTo({top:0,behavior:'instant'}); }
 const tutEl=document.getElementById('tut'), tutSpot=document.getElementById('tutSpot'), tutArrow=document.getElementById('tutArrow'), tutBox=document.getElementById('tutBox');
 function tutPlace(){
   if(!tutOn) return;
@@ -2452,7 +2536,70 @@ document.querySelectorAll('[data-back]').forEach(b=>b.onclick=menuOpen);
 addEventListener('keydown',e=>{ if(e.key==='Escape' && !menuOn && !tutOn && !lockedOut){ e.preventDefault(); document.activeElement && document.activeElement.blur && document.activeElement.blur(); menuOpen(); } });
 menuOpen();
 
-window.__tankTest = { tcheck(){ const c=tankCode(); readShortCode(c); return JSON.stringify(readShortCode.last)===JSON.stringify(cleanRules(my.rules)) ? 'same '+c : 'DIFF'; }, netdbg(){ return {role:net.role, ch:!!net.ch, pending:!!net.pending, screen}; }, nb(){ return bullets.filter(b=>b.owner===tanks[0]).length; }, pt(i,id){ return powerTime(tanks[i], ABILITIES.find(a=>a.id===id)); }, perks(){ return [...tanks[0].perks]; }, hps(){ return tanks.map(t=>t.label+':'+Math.round(t.hp)); }, killBots(){ for(const t of tanks.slice(1)){ t.hp=0; t.alive=false; } }, speed(n){ speed=n; }, run(n){ let i=0; for(;i<n&&!over;i++) tick(); return {over, won:!!(over&&tanks[0].alive), t:i}; }, hz(){ return {mines:mines.length,strikes:strikes.length,walls:WALLS.length,weak:weak.size}; }, strike(){ nextStrike=1; }, admin(on){ adminByCode=on; applyAdmin(); }, dropAt(x,y){ dropAbility(x,y); const k=pickups[pickups.length-1]; return {x:k.x,y:k.y,inWall:hitsWall(k.x,k.y,15)}; }, shield(){ const y=tanks[0]; y.power=ABILITIES[1]; y.powerT=9999; }, xp(n){ prog.xp=n; prog.points=n; saveProg(); renderProg(); }, gen(L){ return mapFor(L); }, online(d){ online={opp:oppFrom(d),map:1}; mode='online'; startLevel(); }, go(L,c){ mode='campaign'; level=L; if(c!=null) chosen=c; startLevel(); }, state(){ return tanks.map(t=>({n:t.label,hp:Math.round(t.hp),x:Math.round(t.x),y:Math.round(t.y),alive:t.alive,frozen:t.frozen,stuck:t.unstick})); } };
+// ---------- Story mode: The Crazy Invasion ----------
+const STORY=[
+ {title:'Welcome, Commander!', map:0, lv:2, reward:{tm:20},
+  intro:[['🤖 Sparky','Commander Liam! Thank goodness you are here. Tank Town is under attack!'],['🤖 Sparky','Wild bots are rolling in from the desert. Your tank is ready. Go knock that bot out!']],
+  win:'Tank Town is safe... for now. But why are the bots acting so wild?'},
+ {title:'The Snowy Gate', map:1, lv:4, reward:{tm:25},
+  intro:[['🤖 Sparky','More bots are coming from the Snow Fort. They will not stop attacking, even when they are hurt!'],['🧑‍✈️ Commander Liam','Something is wrong with them. Let\'s stop them, then find out what.']],
+  win:'Sparky found a weird purple spark on the broken bot. A strange signal is coming from far away.'},
+ {title:'Jungle Run', map:2, lv:7, reward:{tm:30,tank:'BOUNCER'},
+  intro:[['🤖 Sparky','The signal leads into the Jungle. Watch out for tricky bots hiding in the trees!'],['🧑‍✈️ Commander Liam','Tanks, roll out!']],
+  win:'You found a spare tank part in the jungle. It is a bouncy one!'},
+ {title:'Captain Clank', map:0, lv:10, boss:{name:'Captain Clank',look:'TITAN'}, reward:{tm:40},
+  intro:[['🤖 Sparky','Uh oh. Captain Clank, the big gate guard, is blocking the way. He is HUGE!'],['🦾 Captain Clank','BEEP BOOP. NO ONE PASSES. I do not know why I am saying this!']],
+  win:'Captain Clank shakes his head. "Thank you, Commander. A tower on the Moon is zapping us with a crazy ray!"'},
+ {title:'Lava Caves', map:4, lv:14, reward:{tm:35,tank:'FROSTY'},
+  intro:[['🤖 Sparky','The fastest way to the Moon is through the Lava Caves. It is hot in here!'],['🧑‍✈️ Commander Liam','Stay cool, Sparky. We have a job to do.']],
+  win:'Sparky found a freezing tank part in the cave. Cool!'},
+ {title:'City Streets', map:3, lv:18, reward:{tm:45},
+  intro:[['🤖 Sparky','Look at those bots! They are wearing crazy masks and doing wild tricks!'],['🤪 Crazy bots','WEEEEE! CRAZY CRAZY CRAZY!'],['🧑‍✈️ Commander Liam','So that is what the ray does. Stop them!']],
+  win:'The Crazy bots got away, but you learned the ray makes them extra wild.'},
+ {title:'Frozen Crazy', map:1, lv:22, reward:{tm:50,tank:'TRIPLE'},
+  intro:[['🤖 Sparky','Crazy bots took over the Snow Fort! They are throwing snow and shooting everywhere!'],['🧑‍✈️ Commander Liam','Time to clear the snow. Go!']],
+  win:'The fort is free! You found a triple-shot tank part in the snow.'},
+ {title:'General Gloom', map:5, lv:30, boss:{name:'General Gloom',look:'ZILLA'}, reward:{tm:70,tank:'ELITE'},
+  intro:[['🤖 Sparky','We made it to the Moon Base! And here is General Gloom, the tower guard!'],['😠 General Gloom','Nobody touches the Crazy Ray tower. Dr. Crazy would be SO mad!'],['🧑‍✈️ Commander Liam','Dr. Crazy? So that is who is behind this!']],
+  win:'The tower is wobbling. General Gloom drops his elite tank. "Dr. Crazy is hiding deeper in the Jungle base!"'},
+ {title:'Baron Bolt', map:2, lv:40, boss:{name:'Baron Bolt',look:'SUPERTANK'}, reward:{tm:80},
+  intro:[['🤖 Sparky','Dr. Crazy\'s best fighter, Baron Bolt, is guarding his secret jungle base!'],['⚡ Baron Bolt','ZAP ZAP! You cannot beat my SUPER tank!'],['🧑‍✈️ Commander Liam','Watch me.']],
+  win:'Baron Bolt\'s lights flicker out. "Dr. Crazy is on the Moon... in his lair. Please be nice to him."'},
+ {title:'Dr. Crazy\'s Lair', map:5, lv:55, boss:{name:'Dr. Crazy',look:'OMEGATANK'}, reward:{tm:150,tank:'SUPERTANK'},
+  intro:[['🤖 Sparky','This is it, Commander. Dr. Crazy\'s lair. His Omega tank is the strongest tank ever!'],['🤪 Dr. Crazy','HA HA HA! Nobody ever wanted to play with me, so I made my own bot friends!'],['🧑‍✈️ Commander Liam','You can have real friends, Dr. Crazy. But first, we have to stop the ray!']],
+  win:'The Crazy Ray shuts down and every bot goes back to normal. Dr. Crazy smiles: "Can I... play too?" Now Tank Town has a new friend. THE END! (But the battles never stop.)'},
+];
+let storyCh=0;
+const storySave=()=>{ const v=store.get('tank-story',null); return v && typeof v.done==='number' ? v : {done:0}; };
+let sbLines=[], sbI=0, sbTimer=null, sbFull='', sbThen=null, sbOpen=false;
+function sbShow(){ const [who,txt]=sbLines[sbI], sp=who.indexOf(' ');
+  document.getElementById('sbFace').textContent=who.slice(0,sp); document.getElementById('sbWho').textContent=who.slice(sp+1);
+  document.getElementById('sbDots').textContent=(sbI+1)+' / '+sbLines.length; document.getElementById('sbNext').textContent= sbI===sbLines.length-1 ? 'Go! ▶' : 'Next ▶';
+  const el=document.getElementById('sbText'); sbFull=txt; el.textContent=''; let n=0; clearInterval(sbTimer);
+  sbTimer=setInterval(()=>{ n+=2; el.textContent=txt.slice(0,n); if(n>=txt.length) clearInterval(sbTimer); },22); }
+function sbAdvance(){ const el=document.getElementById('sbText');
+  if(el.textContent.length<sbFull.length){ clearInterval(sbTimer); el.textContent=sbFull; return; }
+  if(sbI<sbLines.length-1){ sbI++; sbShow(); } else sbClose(); }
+function sbClose(){ clearInterval(sbTimer); sbOpen=false; document.getElementById('storyBox').hidden=true; const f=sbThen; sbThen=null; f&&f(); }
+function sbPlay(lines,then){ sbLines=lines; sbI=0; sbThen=then; sbOpen=true; document.getElementById('storyBox').hidden=false; sbShow(); document.getElementById('sbNext').focus(); }
+document.getElementById('sbNext').onclick=sbAdvance; document.getElementById('sbSkip').onclick=sbClose;
+addEventListener('keydown',e=>{ if(!sbOpen) return; if(e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); sbClose(); }
+  else if(e.key==='Enter'||e.key===' '||e.key==='ArrowRight'){ e.preventDefault(); e.stopImmediatePropagation(); sbAdvance(); } },true);
+function storyBegin(i){ i=Math.max(0,Math.min(STORY.length-1,i)); storyCh=i; document.getElementById('banner').hidden=true; stopCountdown();
+  mode='story'; menuOn&&menuClose(); sbPlay(STORY[i].intro,()=>{ mode='story'; storyCh=i; startLevel(); }); }
+function renderStory(){
+  const sv=storySave(), box=document.getElementById('storyList'); if(!box) return; box.innerHTML='';
+  const next=Math.min(sv.done,STORY.length-1), goBtn=document.getElementById('storyGo');
+  goBtn.textContent= sv.done>=STORY.length ? '▶ Play the last chapter again' : sv.done===0 ? '▶ Start the story' : '▶ Continue: Chapter '+(next+1)+' · '+STORY[next].title;
+  goBtn.onclick=()=>storyBegin(next);
+  STORY.forEach((C,i)=>{ const open=i<=sv.done, did=i<sv.done;
+    const b=document.createElement('button'); b.type='button'; b.className='shopitem chap'+(open?'':' lock'); b.disabled=!open;
+    b.innerHTML='<span class="cn">'+(did?'✓':open?(i+1):'🔒')+'</span><span class="si-text"><b>'+esc(C.title)+'</b><small>'+(open?(C.boss?'Boss: '+esc(C.boss.name)+' · ':'')+'Reward: '+C.reward.tm+' 🪙'+(C.reward.tank?' + a tank!':''):'Finish chapter '+i+' to unlock')+'</small></span>';
+    b.onclick=()=>storyBegin(i); box.appendChild(b); });
+  const rs=document.getElementById('storyReset'); rs.textContent='Start over'; let sure=false;
+  rs.onclick=()=>{ if(!sure){ sure=true; rs.textContent='Really start over? Tap again'; setTimeout(()=>{ sure=false; rs.textContent='Start over'; },3500); return; } store.set('tank-story',{done:0}); renderStory(); };
+}
+window.__tankTest = { kill(i){ tanks[i].alive=false; }, place(i,x,y){ const t=tanks[i]; t.x=x; t.y=y; t.lastX=x; t.lastY=y; return bushOf(t)?'in bush':'no bush'; }, seen(){ const e=sense(tanks[0]); return {enemy:!!e.enemy, radar:!!e.radar}; }, story(i){ storyCh=i; mode='story'; startLevel(); return tanks.map(t=>t.label).join(', '); }, storySkip(){ return sbOpen; },  tcheck(){ const c=tankCode(); readShortCode(c); return JSON.stringify(readShortCode.last)===JSON.stringify(cleanRules(my.rules)) ? 'same '+c : 'DIFF'; }, netdbg(){ return {role:net.role, ch:!!net.ch, pending:!!net.pending, screen}; }, nb(){ return bullets.filter(b=>b.owner===tanks[0]).length; }, pt(i,id){ return powerTime(tanks[i], ABILITIES.find(a=>a.id===id)); }, perks(){ return [...tanks[0].perks]; }, hps(){ return tanks.map(t=>t.label+':'+Math.round(t.hp)); }, killBots(){ for(const t of tanks.slice(1)){ t.hp=0; t.alive=false; } }, speed(n){ speed=n; }, run(n){ let i=0; for(;i<n&&!over;i++) tick(); return {over, won:!!(over&&tanks[0].alive), t:i}; }, hz(){ return {mines:mines.length,strikes:strikes.length,walls:WALLS.length,weak:weak.size}; }, strike(){ nextStrike=1; }, admin(on){ adminByCode=on; applyAdmin(); }, dropAt(x,y){ dropAbility(x,y); const k=pickups[pickups.length-1]; return {x:k.x,y:k.y,inWall:hitsWall(k.x,k.y,15)}; }, shield(){ const y=tanks[0]; y.power=ABILITIES[1]; y.powerT=9999; }, xp(n){ prog.xp=n; prog.points=n; saveProg(); renderProg(); }, gen(L){ return mapFor(L); }, online(d){ online={opp:oppFrom(d),map:1}; mode='online'; startLevel(); }, go(L,c){ mode='campaign'; level=L; if(c!=null) chosen=c; startLevel(); }, state(){ return tanks.map(t=>({n:t.label,hp:Math.round(t.hp),x:Math.round(t.x),y:Math.round(t.y),alive:t.alive,frozen:t.frozen,stuck:t.unstick})); } };
 renderRules(); renderColors();
 startLevel();
 requestAnimationFrame(frame);
