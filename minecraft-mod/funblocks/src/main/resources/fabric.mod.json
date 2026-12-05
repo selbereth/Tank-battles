@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "funblocks",
+  "version": "${version}",
+  "name": "Fun Blocks",
+  "description": "Three fun blocks: Rainbow Block, Glow Brick and Bouncy Block.",
+  "authors": ["Liam"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": { "main": ["com.liam.funblocks.FunBlocks"] },
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "~1.21.4", "java": ">=21", "fabric-api": "*" }
+}
