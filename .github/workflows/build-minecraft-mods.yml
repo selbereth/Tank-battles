@@ -1,11 +1,14 @@
-name: Build Fun Blocks mod
+name: Build Minecraft mods
 on:
   push:
-    paths: ['minecraft-mod/funblocks/**']
+    paths: ['minecraft-mod/**']
   workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        mod: [funblocks, helper-bot]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -13,8 +16,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.12' }
       - run: gradle build
-        working-directory: minecraft-mod/funblocks
+        working-directory: minecraft-mod/${{ matrix.mod }}
       - uses: actions/upload-artifact@v4
         with:
-          name: funblocks-jar
-          path: minecraft-mod/funblocks/build/libs/funblocks-1.0.0.jar
+          name: ${{ matrix.mod }}-jar
+          path: minecraft-mod/${{ matrix.mod }}/build/libs/!(*-sources).jar
