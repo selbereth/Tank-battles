@@ -1,6 +1,9 @@
 package com.liam.helperbot;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -11,26 +14,19 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /**
- * The Helper Bot. For its first 3 minutes it is very nice and talks like a robot.
- * After that it switches to a sneakier "human" voice and plays harmless pranks
+ * The Helper Bot. For its first 3 minutes it is very nice (happy voice).
+ * After that it switches to a sneaky voice and plays harmless pranks
  * (at most a few seconds of slowness, never damage).
+ *
+ * It talks with sounds only, no chat text. The sounds below are built-in
+ * placeholders; swap them for recorded voice clips (see README).
  */
 public class BotEntity extends Villager {
 	private static final int NICE_TICKS = 20 * 60 * 3;
 	private static final int QUIP_INTERVAL = 20 * 40;
-	private static final String[] NICE_LINES = {
-		"[HelperBot v1.0] Hello, friend! I am here to help you build. Ask me anything!",
-		"[HelperBot] Good job! You are doing amazing. Keep going!",
-		"[HelperBot] Tip: Rainbow Blocks look great next to Glow Bricks!",
-		"[HelperBot] I am 100% safe and I only want what is best for you!"
-	};
-	private static final String[] EVIL_LINES = {
-		"...oh. you're still here. hi.",
-		"you really believed the robot voice, didn't you",
-		"i'm not a helper. i'm the one who moved your torches. jk. mostly.",
-		"smile. you look so much nicer when you're trying to figure me out",
-		"don't worry. i'm only a little bit evil. and my plans are very slow."
-	};
+	private static final SoundEvent NICE_VOICE = SoundEvents.VILLAGER_CELEBRATE;
+	private static final SoundEvent EVIL_VOICE = SoundEvents.ENDERMAN_STARE;
+	private static final SoundEvent SWITCH_VOICE = SoundEvents.ENDERMAN_TELEPORT;
 
 	private int ageTicks = 0;
 	private int nextQuip = QUIP_INTERVAL;
@@ -53,12 +49,11 @@ public class BotEntity extends Villager {
 		}
 		ageTicks++;
 		if (ageTicks == NICE_TICKS) {
-			say("...hmm. did the robot voice work on you? good. now, the real me.");
+			speak(SWITCH_VOICE);
 		}
 		if (--nextQuip <= 0) {
 			nextQuip = QUIP_INTERVAL;
-			String[] lines = isEvil() ? EVIL_LINES : NICE_LINES;
-			say(lines[getRandom().nextInt(lines.length)]);
+			speak(isEvil() ? EVIL_VOICE : NICE_VOICE);
 			if (isEvil() && getRandom().nextFloat() < 0.3f) {
 				for (Player p : level().players()) {
 					if (p.distanceToSqr(this) < 256) {
@@ -69,20 +64,14 @@ public class BotEntity extends Villager {
 		}
 	}
 
-	private void say(String message) {
-		for (Player p : level().players()) {
-			if (p.distanceToSqr(this) < 256) {
-				p.sendSystemMessage(Component.literal(message));
-			}
-		}
+	private void speak(SoundEvent sound) {
+		level().playSound(null, getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, 2.0f, isEvil() ? 0.6f : 1.2f);
 	}
 
 	@Override
 	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
 		if (!level().isClientSide()) {
-			player.sendSystemMessage(Component.literal(isEvil()
-					? "...hi again. still want a hug?"
-					: "[HelperBot] Thanks for clicking me! I am 100% safe. Trust me!"));
+			speak(isEvil() ? EVIL_VOICE : NICE_VOICE);
 		}
 		return InteractionResult.sidedSuccess(level().isClientSide());
 	}
