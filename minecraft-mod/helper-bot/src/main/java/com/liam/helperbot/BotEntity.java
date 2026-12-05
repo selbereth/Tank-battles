@@ -1,21 +1,21 @@
 package com.liam.helperbot;
 
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.world.World;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 
 /**
  * The Helper Bot. For its first 3 minutes it is very nice and talks like a robot.
  * After that it switches to a sneakier "human" voice and plays harmless pranks
- * (it can only make you slow for a few seconds, never hurt you).
+ * (at most a few seconds of slowness, never damage).
  */
-public class BotEntity extends VillagerEntity {
+public class BotEntity extends Villager {
 	private static final int NICE_TICKS = 20 * 60 * 3;
 	private static final int QUIP_INTERVAL = 20 * 40;
 	private static final String[] NICE_LINES = {
@@ -35,9 +35,9 @@ public class BotEntity extends VillagerEntity {
 	private int ageTicks = 0;
 	private int nextQuip = QUIP_INTERVAL;
 
-	public BotEntity(EntityType<? extends VillagerEntity> type, World world) {
-		super(type, world);
-		setCustomName(Text.literal("HelperBot"));
+	public BotEntity(EntityType<? extends Villager> type, Level level) {
+		super(type, level);
+		setCustomName(Component.literal("HelperBot"));
 		setCustomNameVisible(true);
 	}
 
@@ -48,7 +48,7 @@ public class BotEntity extends VillagerEntity {
 	@Override
 	public void tick() {
 		super.tick();
-		if (getWorld().isClient()) {
+		if (level().isClientSide()) {
 			return;
 		}
 		ageTicks++;
@@ -60,9 +60,9 @@ public class BotEntity extends VillagerEntity {
 			String[] lines = isEvil() ? EVIL_LINES : NICE_LINES;
 			say(lines[getRandom().nextInt(lines.length)]);
 			if (isEvil() && getRandom().nextFloat() < 0.3f) {
-				for (PlayerEntity p : getWorld().getPlayers()) {
-					if (p.squaredDistanceTo(this) < 256) {
-						p.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 20 * 5, 0));
+				for (Player p : level().players()) {
+					if (p.distanceToSqr(this) < 256) {
+						p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20 * 5, 0));
 					}
 				}
 			}
@@ -70,20 +70,20 @@ public class BotEntity extends VillagerEntity {
 	}
 
 	private void say(String message) {
-		for (PlayerEntity p : getWorld().getPlayers()) {
-			if (p.squaredDistanceTo(this) < 256) {
-				p.sendMessage(Text.literal(message), false);
+		for (Player p : level().players()) {
+			if (p.distanceToSqr(this) < 256) {
+				p.sendSystemMessage(Component.literal(message));
 			}
 		}
 	}
 
 	@Override
-	public ActionResult interactMob(PlayerEntity player, Hand hand) {
-		if (!getWorld().isClient()) {
-			player.sendMessage(Text.literal(isEvil()
+	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+		if (!level().isClientSide()) {
+			player.sendSystemMessage(Component.literal(isEvil()
 					? "...hi again. still want a hug?"
-					: "[HelperBot] Thanks for clicking me! I am 100% safe. Trust me!"), false);
+					: "[HelperBot] Thanks for clicking me! I am 100% safe. Trust me!"));
 		}
-		return ActionResult.SUCCESS;
+		return InteractionResult.sidedSuccess(level().isClientSide());
 	}
 }

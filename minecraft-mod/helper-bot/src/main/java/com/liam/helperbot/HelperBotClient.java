@@ -1,12 +1,15 @@
 package com.liam.helperbot;
 
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.minecraft.client.render.entity.VillagerEntityRenderer;
+import net.minecraft.client.renderer.entity.VillagerRenderer;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
-public class HelperBotClient implements ClientModInitializer {
-	@Override
-	public void onInitializeClient() {
-		EntityRendererRegistry.register(HelperBotMod.BOT, VillagerEntityRenderer::new);
+@EventBusSubscriber(modid = HelperBotMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public class HelperBotClient {
+	@SubscribeEvent
+	public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+		event.registerEntityRenderer(HelperBotMod.BOT.get(), VillagerRenderer::new);
 	}
 }
