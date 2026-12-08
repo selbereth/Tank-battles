@@ -91,7 +91,7 @@ button.danger{background:#c62828;color:#fff;border-color:#c62828}
 .acct input,.acct textarea{font:500 14px var(--mono);border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);padding:8px 10px}.acct input{flex:1;min-width:140px}.acct textarea{width:100%;box-sizing:border-box}.acct textarea[hidden],.acct [hidden]{display:none}.acwho{margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 body.xmas header::before,body.xmas .menu-in::before{content:"";display:block;height:14px;margin-bottom:8px;background:radial-gradient(circle at 10px 7px,#ff3b3b 0 5px,transparent 6px) 0 0/48px 14px repeat-x,radial-gradient(circle at 26px 7px,#ffd23f 0 5px,transparent 6px) 0 0/48px 14px repeat-x,radial-gradient(circle at 42px 7px,#2fd36b 0 5px,transparent 6px) 0 0/48px 14px repeat-x;animation:xl 1.2s steps(2) infinite}
 @keyframes xl{50%{filter:brightness(.55)}}
-body.xmas h1::after{content:" 🎄"}
+body.xmas h1::after{content:" " attr(data-holiday)}
 .xmasbtn{border-color:#2fd36b!important}
 button{touch-action:manipulation}
 .touchpad{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:space-between;align-items:flex-end;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));pointer-events:none}.touchpad[hidden]{display:none}
@@ -1646,12 +1646,14 @@ function drawHazards(){
 
 // ---------- Drawing ----------
 function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-// ---------- Christmas: lights and snow every December (or add ?xmas=1 to the link to preview) ----------
-const XMAS_COLORS=['#ff3b3b','#ffd23f','#2fd36b','#3ea0ff','#ff7ad9'];
-const xmasSeason=()=>{ try { if(/[?&]xmas=1/.test(location.search) || window.__xmas) return true; } catch(e){} return new Date().getMonth()===11; };
+// ---------- Holidays: Christmas lights and snow in December, then a New Year look in January (or add ?xmas=1 to the link to preview) ----------
+const CHRISTMAS_COLORS=['#ff3b3b','#ffd23f','#2fd36b','#3ea0ff','#ff7ad9'], NEWYEAR_COLORS=['#ffd23f','#ffffff','#c0c0c0','#ffb347','#f5e6a8'];
+let XMAS_COLORS=CHRISTMAS_COLORS;
+const newYearSeason=()=>new Date().getMonth()===0;
+const xmasSeason=()=>{ try { if(/[?&]xmas=1/.test(location.search) || window.__xmas) return true; } catch(e){} const m=new Date().getMonth(); return m===11 || m===0; };
 const xmasOff=()=>store.get('tank-xmas-off',null)===String(new Date().getFullYear());
 let XMAS=false;
-function xmasUpdate(){ XMAS=xmasSeason() && !xmasOff(); document.body.classList.toggle('xmas',XMAS); const b=document.getElementById('xmasBtn'); if(b){ b.hidden=!xmasSeason(); b.textContent='🎄 Christmas: '+(XMAS?'on':'off'); b.setAttribute('aria-pressed',XMAS); } }
+function xmasUpdate(){ XMAS=xmasSeason() && !xmasOff(); const ny=newYearSeason(); XMAS_COLORS=ny?NEWYEAR_COLORS:CHRISTMAS_COLORS; document.body.dataset.holiday=ny?'🎆':'🎄'; document.body.classList.toggle('xmas',XMAS); const b=document.getElementById('xmasBtn'); if(b){ b.hidden=!xmasSeason(); b.textContent=(ny?'🎆 New Year: ':'🎄 Christmas: ')+(XMAS?'on':'off'); b.setAttribute('aria-pressed',XMAS); } }
 document.getElementById('xmasBtn').onclick=()=>{ if(XMAS) store.set('tank-xmas-off',String(new Date().getFullYear())); else store.set('tank-xmas-off',null); xmasUpdate(); };
 xmasUpdate();
 const FLAKES=Array.from({length:70},()=>({x:Math.random()*960,y:Math.random()*600,r:1+Math.random()*2.5,v:.4+Math.random()*.9,s:Math.random()*6}));
