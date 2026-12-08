@@ -1494,7 +1494,7 @@ function checkEnd(){
     const N=royale.n, place= you.alive ? 1 : (royale.place||N);
     const pts= place===1 ? 60 : Math.max(5, Math.round(50*(N-place)/(N-1))+5);
     award(pts);
-    if(you.alive){ setTM(getTM()+3000); text.textContent='WINNER! Last tank standing!'; sub.textContent='You won the battle royale! +'+pts+' points and +3000 🪙 tank money!'; }
+    if(you.alive){ setTM(getTM()+1000); text.textContent='WINNER! Last tank standing!'; sub.textContent='You won the battle royale! +'+pts+' points and +1000 🪙 tank money!'; }
     else { text.textContent='You placed #'+place+' of '+N; sub.textContent='+'+pts+' points. Try again to land somewhere better!'; }
     btn.textContent='Play again'; btn.dataset.next='retry';
   } else if(mode==='story'){
