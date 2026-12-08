@@ -905,7 +905,7 @@ const TIERS=[
   {name:'Gold Cup',    need:5, map:4, base:18, prize:200, color:'#e0b400'},
   {name:'Diamond Cup', need:7, map:5, base:26, prize:350, color:'#4fd1e0'},
 ];
-let secret=null, dungeonPick=null;
+let secret=null, dungeonPick=null, dungeonFrom='campaign';
 let mode='campaign', tour=null, curMap=MAPS[0], diff=1, hz={mines:true,strikes:true};
 function tourPlan(){
   const T=TIERS[tour.tier], L=T.base+tour.round*2;
@@ -1149,7 +1149,7 @@ function startLevel(){
   buildMaps();
   document.getElementById('bestNum').textContent = best;
   buildEnemies(); buildCards(); renderAdmin();
-  secret = (mode==='campaign') ? pickSecret() : null;
+  secret = (mode==='campaign'||mode==='royale') ? pickSecret() : null;
   float(W/2, H/2, intro, '#ffffff', 110);
   if(intro2) float(W/2, H/2+50, intro2, '#ffd23f', 110);
   if(you.perks.size) float(W/2, H/2+100, 'Upgrades: '+[...you.perks].map(id=>ABILITIES.find(a=>a.id===id).name).join(', '), '#7fe3ff', 110);
@@ -1450,7 +1450,7 @@ function pickSecret(){
 }
 function enterDungeon(){
   dungeonPick=SECRET_KEYS[Math.floor(Math.random()*SECRET_KEYS.length)];
-  mode='dungeon'; startLevel();
+  dungeonFrom=mode; mode='dungeon'; startLevel();
 }
 function renderSecret(){
   const box=document.getElementById('secretList'); if(!box) return; box.innerHTML='';
@@ -2306,7 +2306,7 @@ document.getElementById('nextBtn').onclick=e=>{
   else if(nx==='tround') tour.round++;
   else if(nx==='trestart') tour.round=1;
   else if(nx==='campaign') mode='campaign';
-  else if(nx==='dungeonback') mode='campaign';
+  else if(nx==='dungeonback') mode=dungeonFrom;
   else if(nx==='coopup') duo.lvl++;
   else if(nx==='netagain'){ netSend({t:'again'}); document.getElementById('banner').hidden=true; return; }
   if(net.role==='guest') return;
@@ -2328,7 +2328,7 @@ function frame(){
   sparks=sparks.filter(s=>s.life>0);
   for(const f of floaters){ f.y-= f.max>80 ? 0 : .4; f.life--; }
   floaters=floaters.filter(f=>f.life>0);
-  if(mode==='campaign' && secret && tanks[0].alive && Math.hypot(tanks[0].x-secret.x,tanks[0].y-secret.y)<44){ secret=null; enterDungeon(); }
+  if((mode==='campaign'||(mode==='royale'&&!royale.landing)) && secret && tanks[0].alive && Math.hypot(tanks[0].x-secret.x,tanks[0].y-secret.y)<44){ secret=null; enterDungeon(); }
   draw(); updatePanels();
   requestAnimationFrame(frame);
 }
