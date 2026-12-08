@@ -1075,7 +1075,7 @@ function startLevel(){
     // Battle royale: 100 tanks on a huge island. You pick where to land, then the red zone shrinks toward the middle.
     diff=3; curMap=royaleMap();
     const rb=levelPlan(3); plan=Array.from({length:ROYALE_BOTS}, (_,i)=>{ const x=rb[i%rb.length]; return {...x, hp:x.hp*3, cool:Math.round(x.cool*1.6)}; });   // tougher and slower to shoot, so a 100-tank fight lasts a few minutes
-    plan.push({...bossSpec(15), type:BOSS, boss:true, hp:900, label:'Christmas Boss', r:30});   // extra boss, not one of the 100
+    if(holidayKey()) plan.push({...bossSpec(15), type:BOSS, boss:true, hp:900, label:holidayKey()==='NEWYEAR'?'New Year Boss':'Christmas Boss', r:30});   // holiday boss, extra, not one of the 100
     intro='Battle royale!'; intro2=null; label='Battle Royale · Royale Island'; num='100 tanks';
     hz={mines:false,strikes:false};
   } else if(mode==='custom'){
@@ -1107,7 +1107,7 @@ function startLevel(){
   // Crazy bots: bots that wear the code tanks' looks and colors (looks only: their strength is set below). The first 3 spots are always
   // the original bots, then those show up less and less. From level 16 (City Streets) to the end there is always at least one Bot Crazy.
   if(mode!=='online') (()=>{ const lv=Math.min(diff,MAX_LEVEL);
-    const pick=(t,i)=>{ const keys=Object.keys(SPECIAL_TANKS).filter(k=>{ const tr=SPECIAL_TANKS[k].tier; return t.boss ? (tr==='super'&&lv>=100)||(tr==='ultra'&&lv>=300)||(tr==='omega'&&lv>=500)||(tr==='epic'&&lv<100) : tr==='common' || (tr==='rare'&&lv>=8) || (tr==='epic'&&lv>=40); });
+    const pick=(t,i)=>{ const keys=Object.keys(SPECIAL_TANKS).filter(seasonOn).filter(k=>{ const tr=SPECIAL_TANKS[k].tier; return t.boss ? (tr==='super'&&lv>=100)||(tr==='ultra'&&lv>=300)||(tr==='omega'&&lv>=500)||(tr==='epic'&&lv<100) : tr==='common' || (tr==='rare'&&lv>=8) || (tr==='epic'&&lv>=40); });
       if(!keys.length) return; const k=keys[(lv*7+i*5+(t.boss?3:0))%keys.length], P=SPECIAL_TANKS[k];
       t.type=Object.assign({},t.type,{color:P.color}); t.look=LOOKS[k]; t.label=t.boss?'BOSS Crazy':'Bot Crazy'; t.crazy=true; };
     const bots=[]; tanks.forEach((t,i)=>{ if(t.team==='bot' && plan[i-1] && !plan[i-1].label) bots.push([t,i]); });
@@ -1408,28 +1408,23 @@ let royale=null;
 function setWorld(big){ W = big ? ROYALE_W : VW; H = big ? ROYALE_H : VH; }
 function royaleMap(){
   const walls=[], bushes=[], rnd=Math.random;
-  // two special places, plus the grassy middle
-  const regions=[
-    {name:'Snowy Peaks', x:0, y:0, w:2600, h:2200, ground:'#dfe9f2', grid:'#c3d2de'},
-    {name:'Sand Dunes', x:3800, y:1800, w:2600, h:2200, ground:'#dcb673', grid:'#c39e58'}
-  ];
-  const addWall=(x,y,w,h,c,t)=>walls.push({x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h),c,t});
-  for(let i=0;i<40;i++){ const w=80+rnd()*160, h=50+rnd()*120; addWall(rnd()*(2600-w-40)+20, rnd()*(2200-h-40)+20, w,h,'#9cc6e6','#e4f3ff'); }   // ice blocks
-  for(let i=0;i<40;i++){ const w=70+rnd()*150, h=50+rnd()*110; addWall(3800+rnd()*(2600-w-40)+20, 1800+rnd()*(2200-h-40)+20, w,h,'#6f5a3a','#a8844f'); }   // rock blocks
-  for(let i=0;i<50;i++){ const w=60+rnd()*160, h=40+rnd()*110; addWall(rnd()*(ROYALE_W-w-40)+20, rnd()*(ROYALE_H-h-40)+20, w,h); }   // trees and rocks
-  for(let i=0;i<70;i++) bushes.push({x:Math.round(rnd()*(ROYALE_W-80)+40), y:Math.round(rnd()*(ROYALE_H-80)+40), r:38});
-  return {name:'Royale Island', ground:'#5a8442', grid:'#527a3c', wall:'#3b2b1a', top:'#2f6b2a', regions, walls, bushes};
+  const regions=[{name:'Snowy Island', x:0, y:0, w:ROYALE_W, h:ROYALE_H, ground:'#e6eef6', grid:'#c9d8e5'}];
+  const addWall=(x,y,w,h)=>walls.push({x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h),c:'#9cc6e6',t:'#e4f3ff'});   // ice blocks
+  for(let i=0;i<130;i++){ const w=60+rnd()*170, h=40+rnd()*120; addWall(rnd()*(ROYALE_W-w-40)+20, rnd()*(ROYALE_H-h-40)+20, w,h); }
+  for(let i=0;i<70;i++) bushes.push({x:Math.round(rnd()*(ROYALE_W-80)+40), y:Math.round(rnd()*(ROYALE_H-80)+40), r:38});   // snow bushes
+  return {name:'Snowy Island', snow:true, ground:'#e6eef6', grid:'#c9d8e5', wall:'#9cc6e6', top:'#e4f3ff', regions, walls, bushes};
 }
 function royaleSetup(){
   // every tank starts on a random open spot; you wait until you pick your landing spot
   const pts=NAV.slice().sort(()=>Math.random()-.5);
   tanks.forEach((t,i)=>{ const p=pts[i]||{x:ROYALE_C[0],y:ROYALE_C[1]};
     t.x=p.x; t.y=p.y; t.lastX=t.x; t.lastY=t.y; t.navPt=null; t.alive=true; t.turret=Math.random()*TAU; t.a=t.turret; pushOutOfWalls(t); });
-  const bossT=tanks[tanks.length-1]; bossT.royaleBoss=true; bossT.look=LOOKS.CHRISTMAS; bossT.type=Object.assign({},bossT.type,{color:SPECIAL_TANKS.CHRISTMAS.color});
-  const cn=NAV.reduce((best,p)=>Math.hypot(p.x-ROYALE_C[0],p.y-ROYALE_C[1])<Math.hypot(best.x-ROYALE_C[0],best.y-ROYALE_C[1])?p:best, NAV[0]);
-  bossT.x=cn.x; bossT.y=cn.y; bossT.lastX=cn.x; bossT.lastY=cn.y;
+  const hk=holidayKey(), bossT=hk ? tanks[tanks.length-1] : null;
+  if(bossT){ bossT.royaleBoss=true; bossT.look=LOOKS[hk]; bossT.type=Object.assign({},bossT.type,{color:SPECIAL_TANKS[hk].color});
+    const cn=NAV.reduce((best,p)=>Math.hypot(p.x-ROYALE_C[0],p.y-ROYALE_C[1])<Math.hypot(best.x-ROYALE_C[0],best.y-ROYALE_C[1])?p:best, NAV[0]);
+    bossT.x=cn.x; bossT.y=cn.y; bossT.lastX=cn.x; bossT.lastY=cn.y; }
   tanks[0].alive=false;
-  royale={t:0, r:ROYALE_START_R, n:tanks.length-1, landing:true, place:null, watch:null, watchT:0, cam:{x:0,y:0,s:VW/ROYALE_W}};
+  royale={t:0, r:ROYALE_START_R, n:tanks.length-(bossT?1:0), hkey:hk, landing:true, place:null, watch:null, watchT:0, cam:{x:0,y:0,s:VW/ROYALE_W}};
 }
 function royaleLand(wx,wy){
   if(!royale||!royale.landing) return;
@@ -1441,8 +1436,9 @@ function royaleLand(wx,wy){
   float(you.x, you.y-70, 'Landed!', '#fff36b', 110);
 }
 function royaleBossBeaten(){
-  const o=ownedTanks(); if(!o.includes('CHRISTMAS')) store.set('tank-owned',[...o,'CHRISTMAS']);
-  renderTankStore(); royale.xmas=true; float(tanks[0].x, tanks[0].y-70, 'Christmas tank unlocked!', '#ff6b6b', 110);
+  const k=royale.hkey; if(!k) return;
+  const o=ownedTanks(); if(!o.includes(k)) store.set('tank-owned',[...o,k]);
+  renderTankStore(); royale.xmas=SPECIAL_TANKS[k].name; float(tanks[0].x, tanks[0].y-70, SPECIAL_TANKS[k].name+' unlocked!', '#ff6b6b', 110);
 }
 function royaleFollow(){
   if(!royale) return;
@@ -1503,7 +1499,7 @@ function checkEnd(){
     const N=royale.n, place= you.alive ? 1 : (royale.place||N);
     const pts= place===1 ? 60 : Math.max(5, Math.round(50*(N-place)/(N-1))+5);
     award(pts);
-    if(you.alive){ setTM(getTM()+1000); text.textContent='WINNER! Last tank standing!'; sub.textContent='You won the battle royale! +'+pts+' points and +1000 🪙 tank money!'+(royale.xmas?' 🎄 Christmas tank!':''); }
+    if(you.alive){ setTM(getTM()+1000); text.textContent='WINNER! Last tank standing!'; sub.textContent='You won the battle royale! +'+pts+' points and +1000 🪙 tank money!'+(royale.xmas?' 🎉 You got the '+royale.xmas+'!':''); }
     else { text.textContent='You placed #'+place+' of '+N; sub.textContent='+'+pts+' points. Try again to land somewhere better!'; }
     btn.textContent='Play again'; btn.dataset.next='retry';
   } else if(mode==='story'){
@@ -1691,9 +1687,10 @@ function drawBushes(){
     // see-through if you are inside, or if a bot in the bush is close to you
     const seeThru=tanks.some(t=>t.alive && Math.hypot(t.x-b.x,t.y-b.y)<b.r-4 && (t.team==='you' || (you && you.alive && Math.hypot(t.x-you.x,t.y-you.y)<BUSH_SEE)));
     ctx.globalAlpha=seeThru?.42:.96;
-    ctx.fillStyle='#2c7a30'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,TAU); ctx.fill();
-    ctx.fillStyle='#3f9a3c'; for(const [dx,dy,k] of bushBlobs){ ctx.beginPath(); ctx.arc(b.x+dx*b.r,b.y+dy*b.r,k*b.r,0,TAU); ctx.fill(); }
-    ctx.fillStyle='#e8445a'; for(const [dx,dy] of [[-.3,-.1],[.3,.2],[0,.45],[.1,-.4]]){ ctx.beginPath(); ctx.arc(b.x+dx*b.r,b.y+dy*b.r,2.2,0,TAU); ctx.fill(); }   // berries
+    const snow=!!curMap.snow;
+    ctx.fillStyle=snow?'#cfe6f5':'#2c7a30'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,TAU); ctx.fill();
+    ctx.fillStyle=snow?'#ffffff':'#3f9a3c'; for(const [dx,dy,k] of bushBlobs){ ctx.beginPath(); ctx.arc(b.x+dx*b.r,b.y+dy*b.r,k*b.r,0,TAU); ctx.fill(); }
+    ctx.fillStyle=snow?'#9fd3f0':'#e8445a'; for(const [dx,dy] of [[-.3,-.1],[.3,.2],[0,.45],[.1,-.4]]){ ctx.beginPath(); ctx.arc(b.x+dx*b.r,b.y+dy*b.r,2.2,0,TAU); ctx.fill(); }   // berries (or snowballs)
     ctx.globalAlpha=1;
   }
 }
@@ -2007,8 +2004,12 @@ const SPECIAL_TANKS = {
   SUPERTANK: {name:'Super Tank', color:'#e0402c',tier:'super', brain:'liam',  s:{hp:4,dmg:3,spd:1.3,rate:.5,aim:1.5},perks:['triple','homing','big'],desc:'Triple homing big bullets and lots of health'},
   ULTRATANK: {name:'Ultra Tank', color:'#6d4bd8',tier:'ultra', brain:'liam',  s:{hp:9,dmg:6,spd:1.45,rate:.4,aim:1.8},perks:['triple','homing','big','bouncy','freeze'],desc:'Even stronger than the Super Tank'},
   OMEGATANK: {name:'Omega Tank', color:'#ffcc00',tier:'omega', brain:'liam',  s:{hp:25,dmg:12,spd:1.6,rate:.35,aim:2},perks:['triple','homing','big','bouncy','freeze','giant'],desc:'The strongest tank in the game'},
-  CHRISTMAS: {name:'Christmas Tank', color:'#c81d25', tier:'epic', brain:'circle', s:{hp:1.6,dmg:1.4,spd:1.1,rate:.9,aim:1.2}, perks:['homing'], desc:'Festive and strong. Beat the Christmas boss in the battle royale to get it free!'},
+  CHRISTMAS: {season:'CHRISTMAS', name:'Christmas Tank', color:'#c81d25', tier:'epic', brain:'circle', s:{hp:1.6,dmg:1.4,spd:1.1,rate:.9,aim:1.2}, perks:['homing'], desc:'Festive and strong. Beat the Christmas boss in the battle royale to get it free!'},
+  NEWYEAR: {season:'NEWYEAR', name:'New Year Tank', color:'#ffd23f', tier:'epic', brain:'liam', s:{hp:1.7,dmg:1.4,spd:1.1,rate:.85,aim:1.2}, perks:['giant'], desc:'Shiny gold tank for New Year. Beat the New Year boss to get it free!'},
 };
+// Holiday tanks and bosses only show up in their month: Christmas in December, New Year in January.
+const holidayKey=()=>{ const m=new Date().getMonth(); return m===11?'CHRISTMAS':m===0?'NEWYEAR':null; };
+const seasonOn=k=>!SPECIAL_TANKS[k].season || SPECIAL_TANKS[k].season===holidayKey();
 // How each code tank looks. armor 0-3 (plates), spikes, gun: long|fat|twin|gatling|triple|cannon, glow = aura color, stripe = racing stripe, fin = back fins
 const LOOKS={
   LIAMSTRONG:{armor:1,gun:'long',star:1}, SPEEDY:{gun:'twin',stripe:'#fff',fin:1}, TURBO:{gun:'long',stripe:'#fff',fin:2}, BULLDOZER:{armor:1,plow:1,gun:'fat'},
@@ -2019,6 +2020,7 @@ const LOOKS={
   SUPERTANK:{armor:2,spikes:1,gun:'triple',star:1,glow:'#ff8a5c'},
   ULTRATANK:{armor:3,spikes:1,gun:'triple',star:1,fin:2,glow:'#a58bff',crown:0},
   CHRISTMAS:{armor:1,gun:'long',star:1,glow:'#ff3b3b',stripe:'#fff'},
+  NEWYEAR:{armor:1,gun:'twin',star:1,glow:'#ffd23f',stripe:'#c0c0c0'},
   OMEGATANK:{armor:4,spikes:1,gun:'triple',star:1,fin:2,glow:'#ffcc00',crown:1},
 };
 function drawLookBody(t,R,L,tm){   // body is drawn pointing right (+x); we draw on top of it
@@ -2129,7 +2131,7 @@ function renderTankStore(){
   const box=document.getElementById('tankStore'); if(!box) return; box.innerHTML='';
   document.querySelectorAll('.tmMirror').forEach(e=>e.textContent=getTM().toLocaleString()); document.getElementById('tmBuy1').disabled=prog.points<10; document.getElementById('tmBuy10').disabled=prog.points<100;
   const own=ownedTanks();
-  for(const key of Object.keys(SPECIAL_TANKS)){ const sp=SPECIAL_TANKS[key], price=TIER_PRICE[sp.tier], has=own.includes(key), using=my.stats&&my.stats.look===key;
+  for(const key of Object.keys(SPECIAL_TANKS)){ if(!seasonOn(key) && !own.includes(key)) continue; const sp=SPECIAL_TANKS[key], price=TIER_PRICE[sp.tier], has=own.includes(key), using=my.stats&&my.stats.look===key;
     const row=document.createElement('div'); row.className='shopitem'+(using?' tsown':'');
     const TC={common:'#9aa0a6',rare:'#2b6cd9',epic:'#19a974',super:'#e0402c',ultra:'#6d4bd8',omega:'#e0a800'}[sp.tier];
     row.innerHTML= has ? '<div class="tsrow"><span class="chip" style="background:'+sp.color+'">'+(['super','ultra','omega'].includes(sp.tier)?'OP':(TIERS_TXT[sp.tier]||'').slice(0,3).toUpperCase())+'</span><span class="si-text"><b>'+esc(key.charAt(0)+key.slice(1).toLowerCase())+'</b> <small>Code: <b>'+key+'</b> · '+esc(sp.desc)+'</small></span></div><div class="tsstats">'+esc(statLine(sp.s,sp.perks))+'</div>'
@@ -2146,7 +2148,7 @@ const WHEEL_COST=100, WHEEL_REFUND=25, WHEEL_W={common:58,rare:30,epic:10.5,supe
 let wheelBusy=false, wheelRot=0;
 function spinWheel(){
   const msg=document.getElementById('wheelMsg'), btn=document.getElementById('wheelBtn'), own=ownedTanks();
-  const left=Object.keys(SPECIAL_TANKS);   // you can win a tank you already have
+  const left=Object.keys(SPECIAL_TANKS).filter(seasonOn);   // you can win a tank you already have
   if(wheelBusy) return;
   if(getTM()<WHEEL_COST){ msg.textContent='You need '+WHEEL_COST+' tank money to spin. Swap some points for tank money above!'; return; }
   setTM(getTM()-WHEEL_COST); renderTankStore();
