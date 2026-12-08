@@ -1149,14 +1149,23 @@ function startLevel(){
 
 const hasP = (t,id) => (t.power && t.power.id===id) || (t.perks && t.perks.has(id));
 const radiusOf = t => t.netR || t.baseR * (hasP(t,'giant') ? 1.6 : 1);
+// Walls in a grid of cells, so the big royale map only checks the walls near a point
+let WALL_GRID=null, WALL_GRID_SRC=null; const GRID_CELL=200;
+function wallsAt(x,y){
+  if(mode!=='royale') return WALLS;
+  if(WALL_GRID_SRC!==WALLS){ WALL_GRID=new Map(); WALL_GRID_SRC=WALLS;
+    for(const w of WALLS) for(let cx=Math.floor((w.x-40)/GRID_CELL); cx<=Math.floor((w.x+w.w+40)/GRID_CELL); cx++) for(let cy=Math.floor((w.y-40)/GRID_CELL); cy<=Math.floor((w.y+w.h+40)/GRID_CELL); cy++){
+      const k=cx+','+cy; if(!WALL_GRID.has(k)) WALL_GRID.set(k,[]); WALL_GRID.get(k).push(w); } }
+  return WALL_GRID.get(Math.floor(x/GRID_CELL)+','+Math.floor(y/GRID_CELL)) || [];
+}
 function hitsWall(x,y,pad=0){
   if(x<pad||y<pad||x>W-pad||y>H-pad) return true;
-  return WALLS.some(w=>x>w.x-pad&&x<w.x+w.w+pad&&y>w.y-pad&&y<w.y+w.h+pad);
+  return wallsAt(x,y).some(w=>x>w.x-pad&&x<w.x+w.w+pad&&y>w.y-pad&&y<w.y+w.h+pad);
 }
 function lineClear(x1,y1,x2,y2,pad=0){
   const d=Math.hypot(x2-x1,y2-y1), n=Math.ceil(d/8);
   for(let i=1;i<n;i++){ const t=i/n, x=x1+(x2-x1)*t, y=y1+(y2-y1)*t;
-    if(pad ? WALLS.some(w=>x>w.x-pad&&x<w.x+w.w+pad&&y>w.y-pad&&y<w.y+w.h+pad) : hitsWall(x,y)) return false; }
+    if(pad ? wallsAt(x,y).some(w=>x>w.x-pad&&x<w.x+w.w+pad&&y>w.y-pad&&y<w.y+w.h+pad) : hitsWall(x,y)) return false; }
   return true;
 }
 // Path finding: when a wall is in the way, drive to a corner point that can see the target.
@@ -1182,10 +1191,22 @@ const foes = (me) => tanks.filter(o=>o!==me && o.alive && (mode==='royale' || o.
 // Bushes (Jungle): a tank sitting in a bush can't be seen by enemies unless they are close. Bullets fly through bushes.
 const BUSH_SEE=130;
 const bushOf=t=>{ const bs=curMap.bushes; if(!bs) return null; for(const b of bs) if(Math.hypot(t.x-b.x,t.y-b.y)<b.r-4) return b; return null; };
+// The 6 closest tanks within sight (big royale map). One pass, no sorting of the whole list.
+function nearFoes(me){
+  const out=[];
+  for(const o of tanks){
+    if(o===me || !o.alive) continue;
+    const d=Math.hypot(o.x-me.x,o.y-me.y);
+    if(d>ROYALE_SEE) continue;
+    if(out.length<6) out.push([d,o]); else if(d<out[5][0]) out[5]=[d,o]; else continue;
+    for(let i=out.length-1; i>0 && out[i-1][0]>out[i][0]; i--){ const t=out[i-1]; out[i-1]=out[i]; out[i]=t; }
+  }
+  return out.map(q=>q[1]);
+}
 function sense(me){
   let enemy=null, radar=null;
   // big map: only the 6 closest foes within sight are looked at (keeps 100 tanks fast)
-  const list = mode==='royale' ? foes(me).map(o=>[Math.hypot(o.x-me.x,o.y-me.y),o]).filter(q=>q[0]<=ROYALE_SEE).sort((q,r)=>q[0]-r[0]).slice(0,6).map(q=>q[1]) : foes(me);
+  const list = mode==='royale' ? nearFoes(me) : foes(me);
   for(const o of list){
     if(bushOf(o) && Math.hypot(o.x-me.x,o.y-me.y)>BUSH_SEE) continue;   // hiding in a bush
     if(hasP(o,'ghost') && Math.hypot(o.x-me.x,o.y-me.y)>200) continue;   // Ghost hides you, but not when an enemy is close
@@ -1380,14 +1401,22 @@ function tick(){
   checkEnd();
 }
 
-const ROYALE_BOTS=99, ROYALE_W=3200, ROYALE_H=2000, ROYALE_C=[1600,1000], ROYALE_START_R=1900, ROYALE_MIN_R=140, ROYALE_SHRINK=0.14, ROYALE_DPS=0.12, ROYALE_SEE=600;
+const ROYALE_BOTS=99, ROYALE_W=6400, ROYALE_H=4000, ROYALE_C=[3200,2000], ROYALE_START_R=3800, ROYALE_MIN_R=200, ROYALE_SHRINK=0.26, ROYALE_DPS=0.12, ROYALE_SEE=600;
 let royale=null;
 function setWorld(big){ W = big ? ROYALE_W : VW; H = big ? ROYALE_H : VH; }
 function royaleMap(){
   const walls=[], bushes=[], rnd=Math.random;
-  for(let i=0;i<70;i++){ const w=60+rnd()*160, h=40+rnd()*110; walls.push({x:Math.round(rnd()*(ROYALE_W-w-40)+20), y:Math.round(rnd()*(ROYALE_H-h-40)+20), w:Math.round(w), h:Math.round(h)}); }
-  for(let i=0;i<110;i++) bushes.push({x:Math.round(rnd()*(ROYALE_W-80)+40), y:Math.round(rnd()*(ROYALE_H-80)+40), r:38});
-  return {name:'Royale Island', ground:'#5a8442', grid:'#527a3c', wall:'#3b2b1a', top:'#2f6b2a', walls, bushes};
+  // two special places, plus the grassy middle
+  const regions=[
+    {name:'Snowy Peaks', x:0, y:0, w:2600, h:2200, ground:'#dfe9f2', grid:'#c3d2de'},
+    {name:'Sand Dunes', x:3800, y:1800, w:2600, h:2200, ground:'#dcb673', grid:'#c39e58'}
+  ];
+  const addWall=(x,y,w,h,c,t)=>walls.push({x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h),c,t});
+  for(let i=0;i<40;i++){ const w=80+rnd()*160, h=50+rnd()*120; addWall(rnd()*(2600-w-40)+20, rnd()*(2200-h-40)+20, w,h,'#9cc6e6','#e4f3ff'); }   // ice blocks
+  for(let i=0;i<40;i++){ const w=70+rnd()*150, h=50+rnd()*110; addWall(3800+rnd()*(2600-w-40)+20, 1800+rnd()*(2200-h-40)+20, w,h,'#6f5a3a','#a8844f'); }   // rock blocks
+  for(let i=0;i<50;i++){ const w=60+rnd()*160, h=40+rnd()*110; addWall(rnd()*(ROYALE_W-w-40)+20, rnd()*(ROYALE_H-h-40)+20, w,h); }   // trees and rocks
+  for(let i=0;i<70;i++) bushes.push({x:Math.round(rnd()*(ROYALE_W-80)+40), y:Math.round(rnd()*(ROYALE_H-80)+40), r:38});
+  return {name:'Royale Island', ground:'#5a8442', grid:'#527a3c', wall:'#3b2b1a', top:'#2f6b2a', regions, walls, bushes};
 }
 function royaleSetup(){
   // every tank starts on a random open spot; you wait until you pick your landing spot
@@ -1428,6 +1457,7 @@ function drawMinimap(){
   ctx.save(); ctx.setTransform(1,0,0,1,0,0);
   ctx.fillStyle='#000a'; ctx.fillRect(x0-4,y0-4,mw+8,mh+8);
   ctx.fillStyle='#4f7a3a'; ctx.fillRect(x0,y0,mw,mh);
+  for(const r of (curMap.regions||[])){ ctx.fillStyle=r.ground; ctx.fillRect(x0+r.x*k,y0+r.y*k,r.w*k,r.h*k); }
   ctx.strokeStyle='#ff4d4d'; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.arc(x0+ROYALE_C[0]*k, y0+ROYALE_C[1]*k, royale.r*k, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   for(const t of tanks){ if(!t.alive) continue; ctx.fillStyle=t.team==='you'?'#fff36b':'#ffffff'; ctx.fillRect(x0+t.x*k-1.5, y0+t.y*k-1.5, t.team==='you'?5:3, t.team==='you'?5:3); }
   ctx.strokeStyle='#ffffff'; ctx.lineWidth=1; ctx.strokeRect(x0+royale.cam.x*k, y0+royale.cam.y*k, VW*k, VH*k);
@@ -1667,12 +1697,13 @@ function drawWorld(){
   const mp=curMap;
   const ground=mp.ground||css('--ground'), grid=mp.grid||css('--ground-grid'), wall=mp.wall||css('--wall'), wallTop=mp.top||css('--wall-top');
   ctx.fillStyle=ground; ctx.fillRect(0,0,W,H);
+  for(const r of (mp.regions||[])){ ctx.fillStyle=r.ground; ctx.fillRect(r.x,r.y,r.w,r.h); }
   ctx.strokeStyle=grid; ctx.lineWidth=1;
   for(let x=40;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
   for(let y=40;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
   for(const w of WALLS){
     if(mp.name==='Jungle' && w.w===36 && w.h===36){ drawTree(w); continue; }   // the Jungle walls are trees
-    ctx.fillStyle=wall; ctx.fillRect(w.x,w.y,w.w,w.h); ctx.fillStyle=wallTop; ctx.fillRect(w.x+3,w.y+3,w.w-6,w.h-6);
+    ctx.fillStyle=w.c||wall; ctx.fillRect(w.x,w.y,w.w,w.h); ctx.fillStyle=w.t||wallTop; ctx.fillRect(w.x+3,w.y+3,w.w-6,w.h-6);
     if(weak.has(w)){ // weak walls are cracked
       ctx.strokeStyle='#2b2b2b'; ctx.lineWidth=2; ctx.beginPath();
       const L=Math.max(w.w,w.h), hz=w.w>w.h;
@@ -1689,6 +1720,8 @@ function drawWorld(){
   }
   drawBushes();
   drawZone();
+  if(mp.regions){ ctx.save(); ctx.textAlign='center'; ctx.font='400 90px "Black Ops One", Impact, sans-serif'; ctx.fillStyle='#ffffffaa';
+    for(const r of mp.regions) ctx.fillText(r.name, r.x+r.w/2, r.y+r.h/2); ctx.restore(); }
   for(const s of sparks){ ctx.globalAlpha=Math.max(0,s.life/s.max); ctx.fillStyle=s.col; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,TAU); ctx.fill(); }
   ctx.globalAlpha=1;
   ctx.textAlign='center';
