@@ -234,6 +234,7 @@ button{touch-action:manipulation}
         <button type="button" data-go="perm"><span class="mi">⭐</span>Permanent abilities</button>
         <button type="button" data-go="tours"><span class="mi">🏆</span>Tournaments</button>
         <button type="button" data-go="custom"><span class="mi">🎛️</span>Custom battle</button>
+        <button type="button" data-go="royale"><span class="mi">🪂</span>Battle royale</button>
         <button type="button" data-go="online"><span class="mi">🌐</span>Online battle</button>
         <button type="button" data-go="duo"><span class="mi">👥</span>2 players</button>
         <button type="button" data-go="tcodes"><span class="mi">🎟️</span>Tank codes</button>
@@ -522,7 +523,7 @@ button{touch-action:manipulation}
 <div class="touchpad" id="tpad" hidden></div>
 <script>
 (() => {
-const W = 960, H = 600;
+let W = 960, H = 600; const VW = 960, VH = 600;   // W,H = the world size (huge in Battle royale); VW,VH = the screen
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 // ---------- Maps: every 5 levels you move to a new map ----------
 const MAPS = [
@@ -1043,6 +1044,7 @@ function makeTank(spec, x, y, team){
 }
 
 function startLevel(){
+  setWorld(mode==='royale');
   if(typeof screen!=='undefined' && screen!=='battle') showScreen('battle');
   let plan, intro, intro2=null, label, num;
   if(mode==='tour'){
@@ -1069,6 +1071,12 @@ function startLevel(){
     if(C.boss && plan[0]) plan[0]={...plan[0], label:C.boss.name};
     intro='Chapter '+(storyCh+1)+': '+C.title; intro2=C.boss?'vs '+C.boss.name:null; label='Story · '+C.title; num='Chapter '+(storyCh+1);
     hz={mines:true,strikes:true};
+  } else if(mode==='royale'){
+    // Battle royale: 100 tanks on a huge island. You pick where to land, then the red zone shrinks toward the middle.
+    diff=3; curMap=royaleMap();
+    const rb=levelPlan(3); plan=Array.from({length:ROYALE_BOTS}, (_,i)=>{ const x=rb[i%rb.length]; return {...x, hp:x.hp*3, cool:Math.round(x.cool*1.6)}; });   // tougher and slower to shoot, so a 100-tank fight lasts a few minutes
+    intro='Battle royale!'; intro2=null; label='Battle Royale · Royale Island'; num='100 tanks';
+    hz={mines:false,strikes:false};
   } else if(mode==='custom'){
     const PL=playerLevel(); diff=Math.min(cust.strength,maxStrength()); plan=customPlan(); curMap=MAPS[cust.map];
     intro='Custom battle'; label='Custom · '+curMap.name; num='Custom';
@@ -1094,7 +1102,7 @@ function startLevel(){
   saveProg();
   if(superOn && !fairMode()){ const sl=Math.min(diff,MAX_LEVEL); you.hp=you.hpMax=999+Math.min(sl,5000)*40; you.dmgMult*=3+Math.min(sl,5000)*.01; you.coolBase=10; you.superT=true; you.label='SUPER'; }   // Super tank grows with the level
   if(d>=3 && !fairMode()){ const pool=ABILITIES.filter(a=>a.id!=='repair'); you.power=pool[Math.floor(Math.random()*pool.length)]; you.powerT=Math.max(you.power.time+240, powerTime(you,you.power)); }
-  tanks = [you, ...plan.map((s,i)=>makeTank(s, BOT_SPAWNS[i][0], BOT_SPAWNS[i][1], 'bot'))];
+  tanks = [you, ...plan.map((s,i)=>makeTank(s, (BOT_SPAWNS[i]||[480,300])[0], (BOT_SPAWNS[i]||[480,300])[1], 'bot'))];
   // Crazy bots: bots that wear the code tanks' looks and colors (looks only: their strength is set below). The first 3 spots are always
   // the original bots, then those show up less and less. From level 16 (City Streets) to the end there is always at least one Bot Crazy.
   if(mode!=='online') (()=>{ const lv=Math.min(diff,MAX_LEVEL);
@@ -1126,6 +1134,7 @@ function startLevel(){
   WALL_LAYOUT = curMap.walls;
   WALLS = WALL_LAYOUT.slice(); quiet = 0; crumbled = false; rebuildNav(); setupHazards();
   if(mode==='duo') for(const t of tanks) pushOutOfWalls(t);
+  if(mode==='royale') royaleSetup();
   document.getElementById('banner').hidden = true; stopCountdown();
   document.getElementById('lvlNum').textContent = num;
   document.getElementById('mapName').textContent = label;
@@ -1155,6 +1164,7 @@ let NAV=[];
 function rebuildNav(){ NAV=[]; for(let x=40;x<W;x+=46) for(let y=40;y<H;y+=46) if(!hitsWall(x,y,30)) NAV.push({x,y}); }
 rebuildNav();
 function navAngle(me,tx,ty){
+  if(mode==='royale') return Math.atan2(ty-me.y,tx-me.x);   // big map: no path search, just head there
   if(lineClear(me.x,me.y,tx,ty,14)) { me.navPt=null; return Math.atan2(ty-me.y,tx-me.x); }
   if(!me.navT || --me.navT<=0 || !me.navPt || Math.hypot(me.navPt.x-me.x,me.navPt.y-me.y)<20){
     me.navT=20; let best=null, bc=1e9;
@@ -1167,17 +1177,20 @@ function navAngle(me,tx,ty){
   const p=me.navPt||{x:tx,y:ty};
   return Math.atan2(p.y-me.y,p.x-me.x);
 }
-const foes = (me) => tanks.filter(o=>o!==me && o.alive && o.team!==me.team);
+const foes = (me) => tanks.filter(o=>o!==me && o.alive && (mode==='royale' || o.team!==me.team));
 
 // Bushes (Jungle): a tank sitting in a bush can't be seen by enemies unless they are close. Bullets fly through bushes.
 const BUSH_SEE=130;
 const bushOf=t=>{ const bs=curMap.bushes; if(!bs) return null; for(const b of bs) if(Math.hypot(t.x-b.x,t.y-b.y)<b.r-4) return b; return null; };
 function sense(me){
   let enemy=null, radar=null;
-  for(const o of foes(me)){
+  // big map: only the 6 closest foes within sight are looked at (keeps 100 tanks fast)
+  const list = mode==='royale' ? foes(me).map(o=>[Math.hypot(o.x-me.x,o.y-me.y),o]).filter(q=>q[0]<=ROYALE_SEE).sort((q,r)=>q[0]-r[0]).slice(0,6).map(q=>q[1]) : foes(me);
+  for(const o of list){
     if(bushOf(o) && Math.hypot(o.x-me.x,o.y-me.y)>BUSH_SEE) continue;   // hiding in a bush
     if(hasP(o,'ghost') && Math.hypot(o.x-me.x,o.y-me.y)>200) continue;   // Ghost hides you, but not when an enemy is close
     const dist=Math.hypot(o.x-me.x,o.y-me.y), angle=Math.atan2(o.y-me.y,o.x-me.x);
+    if(mode==='royale' && dist>ROYALE_SEE) continue;
     const tt=dist/8, lead=Math.atan2(o.y+(o.vy||0)*tt-me.y, o.x+(o.vx||0)*tt-me.x);
     const info={dist,angle,lead,x:o.x,y:o.y};
     if(!radar||dist<radar.dist) radar=info;
@@ -1188,6 +1201,7 @@ function sense(me){
     const dist=Math.hypot(p.x-me.x,p.y-me.y);
     if(!pickup||dist<pickup.dist) pickup={dist,angle:Math.atan2(p.y-me.y,p.x-me.x)};
   }
+  if(mode==='royale' && !radar) radar={dist:9999, x:ROYALE_C[0], y:ROYALE_C[1]};
   if(!enemy && radar) radar={dist:radar.dist, angle:navAngle(me,radar.x,radar.y)};
   if(!enemy && pickup && (!radar || pickup.dist<radar.dist)) radar=pickup;
   let danger=null;
@@ -1229,7 +1243,7 @@ function burst(x,y,col,n){
 }
 
 function tick(){
-  if(over) return;
+  if(over || (mode==='royale' && royale && royale.landing)) return;
   for(const t of tanks){
     if(!t.alive) continue;
     t.hurt++;
@@ -1298,6 +1312,16 @@ function tick(){
       for(let i=0;i<4;i++) sparks.push({x:bx,y:by,vx:Math.cos(t.turret)*2+(Math.random()-.5)*2,vy:Math.sin(t.turret)*2+(Math.random()-.5)*2,life:10,max:10,col:'#ffd27a',r:3});
     }
   }
+  if(mode==='royale' && royale){
+    royale.t++; royale.r=Math.max(ROYALE_MIN_R, ROYALE_START_R - royale.t*ROYALE_SHRINK);
+    if(royale.t===1) float(tanks[0].x, tanks[0].y-70, 'Stay inside the red zone!', '#ff6b6b', 110);
+    for(const t of tanks){
+      if(!t.alive || Math.hypot(t.x-ROYALE_C[0], t.y-ROYALE_C[1]) <= royale.r + radiusOf(t)) continue;
+      if(hasP(t,'shield')) continue;
+      t.hp -= ROYALE_DPS; t.hurt=0;
+      if(t.hp<=0){ t.alive=false; t.hp=0; t.power=null; burst(t.x,t.y,'#ff7a2f',40); burst(t.x,t.y,'#555',25); dropAbility(t.x,t.y); }
+    }
+  }
   // tanks bump each other
   for(let i=0;i<tanks.length;i++) for(let j=i+1;j<tanks.length;j++){
     const a=tanks[i], b=tanks[j]; if(!a.alive||!b.alive) continue;
@@ -1356,8 +1380,75 @@ function tick(){
   checkEnd();
 }
 
+const ROYALE_BOTS=99, ROYALE_W=3200, ROYALE_H=2000, ROYALE_C=[1600,1000], ROYALE_START_R=1900, ROYALE_MIN_R=140, ROYALE_SHRINK=0.14, ROYALE_DPS=0.12, ROYALE_SEE=600;
+let royale=null;
+function setWorld(big){ W = big ? ROYALE_W : VW; H = big ? ROYALE_H : VH; }
+function royaleMap(){
+  const walls=[], bushes=[], rnd=Math.random;
+  for(let i=0;i<70;i++){ const w=60+rnd()*160, h=40+rnd()*110; walls.push({x:Math.round(rnd()*(ROYALE_W-w-40)+20), y:Math.round(rnd()*(ROYALE_H-h-40)+20), w:Math.round(w), h:Math.round(h)}); }
+  for(let i=0;i<110;i++) bushes.push({x:Math.round(rnd()*(ROYALE_W-80)+40), y:Math.round(rnd()*(ROYALE_H-80)+40), r:38});
+  return {name:'Royale Island', ground:'#5a8442', grid:'#527a3c', wall:'#3b2b1a', top:'#2f6b2a', walls, bushes};
+}
+function royaleSetup(){
+  // every tank starts on a random open spot; you wait until you pick your landing spot
+  const pts=NAV.slice().sort(()=>Math.random()-.5);
+  tanks.forEach((t,i)=>{ const p=pts[i]||{x:ROYALE_C[0],y:ROYALE_C[1]};
+    t.x=p.x; t.y=p.y; t.lastX=t.x; t.lastY=t.y; t.navPt=null; t.alive=true; t.turret=Math.random()*TAU; t.a=t.turret; pushOutOfWalls(t); });
+  tanks[0].alive=false;
+  royale={t:0, r:ROYALE_START_R, n:tanks.length, landing:true, place:null, watch:null, watchT:0, cam:{x:0,y:0,s:VW/ROYALE_W}};
+}
+function royaleLand(wx,wy){
+  if(!royale||!royale.landing) return;
+  let best=null, bd=1e9; for(const p of NAV){ const d=Math.hypot(p.x-wx,p.y-wy); if(d<bd){ bd=d; best=p; } }
+  const you=tanks[0], p=best||{x:wx,y:wy};
+  you.x=p.x; you.y=p.y; you.lastX=p.x; you.lastY=p.y; you.navPt=null; you.alive=true; pushOutOfWalls(you);
+  you.turret=Math.atan2(ROYALE_C[1]-you.y, ROYALE_C[0]-you.x); you.a=you.turret;
+  royale.landing=false; royaleFollow();
+  float(you.x, you.y-70, 'Landed!', '#fff36b', 110);
+}
+function royaleFollow(){
+  if(!royale) return;
+  const you=tanks[0]; let tgt=null;
+  if(royale.landing){ royale.cam={x:0,y:0,s:VW/ROYALE_W}; return; }
+  royale.cam.s=1;
+  if(you.alive) tgt=you;
+  else { if(!royale.watch || !royale.watch.alive || --royale.watchT<=0){ const al=tanks.filter(t=>t.alive); royale.watch=al.length?al[Math.floor(Math.random()*al.length)]:null; royale.watchT=240; } tgt=royale.watch||you; }
+  royale.cam.x=clamp(tgt.x-VW/2,0,W-VW); royale.cam.y=clamp(tgt.y-VH/2,0,H-VH);
+}
+function drawZone(){
+  if(!royale) return;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-200,-200,W+400,H+400); ctx.arc(ROYALE_C[0],ROYALE_C[1],royale.r,0,TAU,true);
+  ctx.fillStyle='rgba(255,40,40,.22)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(ROYALE_C[0],ROYALE_C[1],royale.r,0,TAU); ctx.strokeStyle='#ff4d4d'; ctx.lineWidth=4; ctx.setLineDash([14,10]); ctx.stroke();
+  ctx.restore();
+}
+function drawMinimap(){
+  const mw=170, mh=Math.round(170*ROYALE_H/ROYALE_W), x0=VW-mw-12, y0=12, k=mw/ROYALE_W;
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#000a'; ctx.fillRect(x0-4,y0-4,mw+8,mh+8);
+  ctx.fillStyle='#4f7a3a'; ctx.fillRect(x0,y0,mw,mh);
+  ctx.strokeStyle='#ff4d4d'; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.arc(x0+ROYALE_C[0]*k, y0+ROYALE_C[1]*k, royale.r*k, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  for(const t of tanks){ if(!t.alive) continue; ctx.fillStyle=t.team==='you'?'#fff36b':'#ffffff'; ctx.fillRect(x0+t.x*k-1.5, y0+t.y*k-1.5, t.team==='you'?5:3, t.team==='you'?5:3); }
+  ctx.strokeStyle='#ffffff'; ctx.lineWidth=1; ctx.strokeRect(x0+royale.cam.x*k, y0+royale.cam.y*k, VW*k, VH*k);
+  const alive=tanks.filter(t=>t.alive).length;
+  ctx.fillStyle='#fff'; ctx.font='700 13px Inter, system-ui, sans-serif'; ctx.textAlign='left'; ctx.fillText('Alive: '+alive+' / '+royale.n, x0, y0+mh+18);
+  ctx.restore();
+}
+function drawLandingHint(){
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.textAlign='center';
+  ctx.fillStyle='#000a'; ctx.fillRect(VW/2-260,14,520,44);
+  ctx.fillStyle='#fff36b'; ctx.font='700 20px Inter, system-ui, sans-serif'; ctx.fillText('Click the island to pick where to land', VW/2, 43);
+  ctx.restore();
+}
 function checkEnd(){
   const you = tanks[0];
+  if(mode==='royale' && royale){
+    if(royale.landing) return;
+    const alive=tanks.filter(t=>t.alive).length;   // you included
+    if(!you.alive && royale.place==null){ royale.place=alive+1; float(you.x, you.y-70, 'You placed #'+royale.place+'!', '#ff6b6b', 110); }
+    if(alive>1) return;   // still fighting
+  }
   const botsLeft = tanks.filter(t=>t.team==='bot'&&t.alive).length;
   const teamAlive = tanks.some(t=>t.team==='you'&&t.alive);
   if(mode==='duo' && duo.coop){ if(teamAlive && botsLeft>0) return; }
@@ -1369,6 +1460,13 @@ function checkEnd(){
     if(you.alive && tour.round<3){ award(15); text.textContent='Round '+tour.round+' won!'; sub.textContent='+15 points. Next: round '+(tour.round+1)+(tour.round+1===3?', the Champion boss!':'.'); btn.textContent='Next round'; btn.dataset.next='tround'; }
     else if(you.alive){ prog.cups[tour.tier]=(prog.cups[tour.tier]||0)+1; award(T.prize); text.textContent=T.name+' won!'; sub.textContent='Champion! +'+T.prize+' points.'; btn.textContent='Back to the levels'; btn.dataset.next='campaign'; }
     else { text.textContent='Knocked out in round '+tour.round; sub.textContent='Try the '+T.name+' again from round 1.'; btn.textContent='Try again'; btn.dataset.next='trestart'; }
+  } else if(mode==='royale'){
+    const N=royale.n, place= you.alive ? 1 : (royale.place||N);
+    const pts= place===1 ? 60 : Math.max(5, Math.round(50*(N-place)/(N-1))+5);
+    award(pts);
+    if(you.alive){ setTM(getTM()+3000); text.textContent='WINNER! Last tank standing!'; sub.textContent='You won the battle royale! +'+pts+' points and +3000 🪙 tank money!'; }
+    else { text.textContent='You placed #'+place+' of '+N; sub.textContent='+'+pts+' points. Try again to land somewhere better!'; }
+    btn.textContent='Play again'; btn.dataset.next='retry';
   } else if(mode==='story'){
     const C=STORY[storyCh], last=storyCh===STORY.length-1;
     if(you.alive){
@@ -1559,6 +1657,13 @@ function drawBushes(){
   }
 }
 function draw(){
+  const RY = mode==='royale' && royale;
+  if(RY){ royaleFollow(); const c=royale.cam; ctx.setTransform(c.s,0,0,c.s,-c.x*c.s,-c.y*c.s); }
+  else ctx.setTransform(1,0,0,1,0,0);
+  drawWorld();
+  if(RY){ ctx.setTransform(1,0,0,1,0,0); if(royale.landing) drawLandingHint(); else drawMinimap(); }
+}
+function drawWorld(){
   const mp=curMap;
   const ground=mp.ground||css('--ground'), grid=mp.grid||css('--ground-grid'), wall=mp.wall||css('--wall'), wallTop=mp.top||css('--wall-top');
   ctx.fillStyle=ground; ctx.fillRect(0,0,W,H);
@@ -1583,6 +1688,7 @@ function draw(){
     ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,TAU); ctx.fill();
   }
   drawBushes();
+  drawZone();
   for(const s of sparks){ ctx.globalAlpha=Math.max(0,s.life/s.max); ctx.fillStyle=s.col; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,TAU); ctx.fill(); }
   ctx.globalAlpha=1;
   ctx.textAlign='center';
@@ -1682,7 +1788,8 @@ document.getElementById('legend').innerHTML = ABILITIES.map(a=>`<li><span class=
 
 // ---------- Grab and move tanks and walls with the mouse (or a finger) ----------
 let drag=null;
-function toArena(e){ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height}; }
+function toArena(e){ const r=cv.getBoundingClientRect(); let x=(e.clientX-r.left)*VW/r.width, y=(e.clientY-r.top)*VH/r.height;
+  if(mode==='royale' && royale){ x=x/royale.cam.s+royale.cam.x; y=y/royale.cam.s+royale.cam.y; } return {x,y}; }
 function grabAt(x,y){
   for(const t of tanks) if(t.alive && Math.hypot(t.x-x,t.y-y)<radiusOf(t)+8) return {tank:t, dx:t.x-x, dy:t.y-y};
   for(const w of WALLS) if(x>w.x-6&&x<w.x+w.w+6&&y>w.y-6&&y<w.y+w.h+6) return {wall:w, dx:w.x-x, dy:w.y-y};
@@ -1708,6 +1815,7 @@ showMove();
 cv.addEventListener('pointerenter',e=>{ const p=toArena(e); mouse.x=p.x; mouse.y=p.y; mouse.in=true; });
 cv.addEventListener('pointerleave',()=>{ mouse.in=false; mouse.down=false; });
 cv.addEventListener('pointerdown',e=>{
+  if(mode==='royale' && royale && royale.landing){ const p=toArena(e); royaleLand(p.x,p.y); e.preventDefault(); return; }
   if(!autoMove){ const p=toArena(e); mouse.x=p.x; mouse.y=p.y; mouse.in=true; mouse.down=true; cv.setPointerCapture(e.pointerId); e.preventDefault(); return; }
   if(!isAdmin) return;   // only admins can move things
   const p=toArena(e); drag=grabAt(p.x,p.y);
@@ -2530,6 +2638,7 @@ function menuClose(){ menuOn=false; menuEl.hidden=true; }
 document.getElementById('menuBtn').onclick=menuOpen;
 document.getElementById('mPlay').onclick=()=>{ menuClose(); showScreen('battle'); if(!store.get('tank-tutorial',false)) setTimeout(tutStart,200); };
 menuEl.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ menuClose(); const g=b.dataset.go;
+  if(g==='royale'){ mode='royale'; startLevel(); return; }
   if(g==='tutorial'){ showScreen('battle'); tutStart(); return; }
   showScreen(g); });
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=menuOpen);
