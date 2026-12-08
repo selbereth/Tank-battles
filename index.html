@@ -1444,6 +1444,11 @@ function royaleLand(wx,wy){
   float(you.x, you.y-70, 'Landed!', '#fff36b', 110);
 }
 function pickSecret(){
+  if(mode==='royale'){   // the same spot every time: the open point nearest the north-east of the big map
+    const tx=ROYALE_W*.72, ty=ROYALE_H*.28;
+    let best=null; for(const p of NAV){ const d=Math.hypot(p.x-tx,p.y-ty); if(!best||d<best.d) best={x:p.x,y:p.y,d}; }
+    return best? {x:best.x, y:best.y} : null;
+  }
   const far=NAV.filter(p=>Math.hypot(p.x-PLAYER_SPAWN[0],p.y-PLAYER_SPAWN[1])>380 && BOT_SPAWNS.every(b=>Math.hypot(p.x-b[0],p.y-b[1])>120));
   if(!far.length || Math.random()<.4) return null;   // about 6 in 10 battles have a secret spot
   const p=far[Math.floor(Math.random()*far.length)]; return {x:p.x, y:p.y};
