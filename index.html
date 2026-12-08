@@ -235,6 +235,7 @@ button{touch-action:manipulation}
         <button type="button" data-go="tours"><span class="mi">🏆</span>Tournaments</button>
         <button type="button" data-go="custom"><span class="mi">🎛️</span>Custom battle</button>
         <button type="button" data-go="royale"><span class="mi">🪂</span>Battle royale</button>
+        <button type="button" data-go="secret"><span class="mi">🗝️</span>Secret tanks</button>
         <button type="button" data-go="online"><span class="mi">🌐</span>Online battle</button>
         <button type="button" data-go="duo"><span class="mi">👥</span>2 players</button>
         <button type="button" data-go="tcodes"><span class="mi">🎟️</span>Tank codes</button>
@@ -398,6 +399,7 @@ button{touch-action:manipulation}
   </div>
 
 </section>
+<section class="screen" data-screen="secret" hidden><h2>Secret tanks</h2><p class="note">These tanks are not in the Upgrade shop. Find a secret spot (a glowing purple circle with a ?) in a battle, beat the dungeon behind it, and a secret tank unlocks here.</p><div id="secretList"></div></section>
 <section class="screen" data-screen="story" hidden>
   <div class="scr-top"><button type="button" class="backbtn" data-back>← Back to menu</button><span class="scr-hint">or press Esc</span></div>
   <h2 id="secStory">Story mode: The Crazy Invasion</h2>
@@ -903,6 +905,7 @@ const TIERS=[
   {name:'Gold Cup',    need:5, map:4, base:18, prize:200, color:'#e0b400'},
   {name:'Diamond Cup', need:7, map:5, base:26, prize:350, color:'#4fd1e0'},
 ];
+let secret=null, dungeonPick=null;
 let mode='campaign', tour=null, curMap=MAPS[0], diff=1, hz={mines:true,strikes:true};
 function tourPlan(){
   const T=TIERS[tour.tier], L=T.base+tour.round*2;
@@ -1071,6 +1074,10 @@ function startLevel(){
     if(C.boss && plan[0]) plan[0]={...plan[0], label:C.boss.name};
     intro='Chapter '+(storyCh+1)+': '+C.title; intro2=C.boss?'vs '+C.boss.name:null; label='Story · '+C.title; num='Chapter '+(storyCh+1);
     hz={mines:true,strikes:true};
+  } else if(mode==='dungeon'){
+    diff=10; curMap=MAPS[Math.floor(Math.random()*MAPS.length)]; plan=[...levelPlan(10), bossSpec(10)];
+    intro='Secret dungeon!'; intro2='Beat them all to unlock a secret tank'; label='Secret dungeon'; num='Dungeon';
+    hz={mines:true,strikes:true};
   } else if(mode==='royale'){
     // Battle royale: 100 tanks on a huge island. You pick where to land, then the red zone shrinks toward the middle.
     diff=3; curMap=royaleMap();
@@ -1142,6 +1149,7 @@ function startLevel(){
   buildMaps();
   document.getElementById('bestNum').textContent = best;
   buildEnemies(); buildCards(); renderAdmin();
+  secret = (mode==='campaign') ? pickSecret() : null;
   float(W/2, H/2, intro, '#ffffff', 110);
   if(intro2) float(W/2, H/2+50, intro2, '#ffd23f', 110);
   if(you.perks.size) float(W/2, H/2+100, 'Upgrades: '+[...you.perks].map(id=>ABILITIES.find(a=>a.id===id).name).join(', '), '#7fe3ff', 110);
@@ -1435,6 +1443,26 @@ function royaleLand(wx,wy){
   royale.landing=false; royaleFollow();
   float(you.x, you.y-70, 'Landed!', '#fff36b', 110);
 }
+function pickSecret(){
+  const far=NAV.filter(p=>Math.hypot(p.x-PLAYER_SPAWN[0],p.y-PLAYER_SPAWN[1])>380 && BOT_SPAWNS.every(b=>Math.hypot(p.x-b[0],p.y-b[1])>120));
+  if(!far.length || Math.random()<.4) return null;   // about 6 in 10 battles have a secret spot
+  const p=far[Math.floor(Math.random()*far.length)]; return {x:p.x, y:p.y};
+}
+function enterDungeon(){
+  dungeonPick=SECRET_KEYS[Math.floor(Math.random()*SECRET_KEYS.length)];
+  mode='dungeon'; startLevel();
+}
+function renderSecret(){
+  const box=document.getElementById('secretList'); if(!box) return; box.innerHTML='';
+  const own=ownedTanks();
+  for(const k of SECRET_KEYS){ const sp=SPECIAL_TANKS[k], has=own.includes(k), using=my.stats&&my.stats.look===k;
+    const row=document.createElement('div'); row.className='shopitem';
+    row.innerHTML='<span style="flex:none;width:22px;height:22px;border-radius:50%;margin-right:8px;background:'+(has?sp.color:'#bbb')+'"></span><span class="si-text"><b>'+(has?esc(sp.name):'❓ Secret tank')+'</b><small>'+(has?esc(sp.desc):'Find a secret spot in a battle and beat the dungeon.')+'</small></span>';
+    const btn=document.createElement('button'); btn.type='button';
+    if(has){ btn.textContent=using?'Using it':'Use this tank'; btn.disabled=!!using; btn.onclick=()=>{ equipTank(k); renderSecret(); renderTankStore(); }; }
+    else { btn.textContent='🔒 Locked'; btn.disabled=true; }
+    row.appendChild(btn); box.appendChild(row); }
+}
 function royaleBossBeaten(){
   const k=royale.hkey; if(!k) return;
   const o=ownedTanks(); if(!o.includes(k)) store.set('tank-owned',[...o,k]);
@@ -1495,6 +1523,13 @@ function checkEnd(){
     if(you.alive && tour.round<3){ award(15); text.textContent='Round '+tour.round+' won!'; sub.textContent='+15 points. Next: round '+(tour.round+1)+(tour.round+1===3?', the Champion boss!':'.'); btn.textContent='Next round'; btn.dataset.next='tround'; }
     else if(you.alive){ prog.cups[tour.tier]=(prog.cups[tour.tier]||0)+1; award(T.prize); text.textContent=T.name+' won!'; sub.textContent='Champion! +'+T.prize+' points.'; btn.textContent='Back to the levels'; btn.dataset.next='campaign'; }
     else { text.textContent='Knocked out in round '+tour.round; sub.textContent='Try the '+T.name+' again from round 1.'; btn.textContent='Try again'; btn.dataset.next='trestart'; }
+  } else if(mode==='dungeon'){
+    if(you.alive){
+      const k=dungeonPick, had=ownedTanks().includes(k); if(!had) store.set('tank-owned',[...ownedTanks(),k]); renderTankStore(); award(40);
+      text.textContent='Dungeon cleared!';
+      sub.textContent= had ? 'You already had the '+SPECIAL_TANKS[k].name+'. +40 points.' : 'Secret tank unlocked: '+SPECIAL_TANKS[k].name+'! Find it in Secret tanks. +40 points.';
+      btn.textContent='Back to the level'; btn.dataset.next='dungeonback';
+    } else { text.textContent='The dungeon got you'; sub.textContent='Try the dungeon again.'; btn.textContent='Try again'; btn.dataset.next='retry'; }
   } else if(mode==='royale'){
     const N=royale.n, place= you.alive ? 1 : (royale.place||N);
     const pts= place===1 ? 60 : Math.max(5, Math.round(50*(N-place)/(N-1))+5);
@@ -1728,6 +1763,10 @@ function drawWorld(){
   }
   drawBushes();
   drawZone();
+  if(secret){ const pulse=1+Math.sin(Date.now()/300)*.08; ctx.save(); ctx.translate(secret.x,secret.y);
+    ctx.fillStyle='#8a2be255'; ctx.beginPath(); ctx.arc(0,0,30*pulse,0,TAU); ctx.fill();
+    ctx.strokeStyle='#c28bff'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,22,0,TAU); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font='700 24px Inter, system-ui, sans-serif'; ctx.textAlign='center'; ctx.fillText('?',0,8); ctx.restore(); }
   if(mp.regions){ ctx.save(); ctx.textAlign='center'; ctx.font='400 90px "Black Ops One", Impact, sans-serif'; ctx.fillStyle='#ffffffaa';
     for(const r of mp.regions) ctx.fillText(r.name, r.x+r.w/2, r.y+r.h/2); ctx.restore(); }
   for(const s of sparks){ ctx.globalAlpha=Math.max(0,s.life/s.max); ctx.fillStyle=s.col; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,TAU); ctx.fill(); }
@@ -2006,10 +2045,14 @@ const SPECIAL_TANKS = {
   OMEGATANK: {name:'Omega Tank', color:'#ffcc00',tier:'omega', brain:'liam',  s:{hp:25,dmg:12,spd:1.6,rate:.35,aim:2},perks:['triple','homing','big','bouncy','freeze','giant'],desc:'The strongest tank in the game'},
   CHRISTMAS: {season:'CHRISTMAS', name:'Christmas Tank', color:'#c81d25', tier:'epic', brain:'circle', s:{hp:1.6,dmg:1.4,spd:1.1,rate:.9,aim:1.2}, perks:['homing'], desc:'Festive and strong. Beat the Christmas boss in the battle royale to get it free!'},
   NEWYEAR: {season:'NEWYEAR', name:'New Year Tank', color:'#ffd23f', tier:'epic', brain:'liam', s:{hp:1.7,dmg:1.4,spd:1.1,rate:.85,aim:1.2}, perks:['giant'], desc:'Shiny gold tank for New Year. Beat the New Year boss to get it free!'},
+  VOIDRAY:  {secret:true, name:'Void Ray',  color:'#3b0a5c', tier:'epic', brain:'hunt',  s:{hp:1.4,dmg:1.6,spd:1.2,rate:.8,aim:1.4}, perks:['ghost'], desc:'Hides from enemies in the dark'},
+  CRYSTAL:  {secret:true, name:'Crystal',   color:'#8ff0ff', tier:'epic', brain:'circle', s:{hp:1.8,dmg:1.2,spd:1,rate:1,aim:1.1}, perks:['shield'], desc:'A shiny crystal that bounces bullets'},
+  DRAGON:   {secret:true, name:'Dragon',    color:'#d6261c', tier:'epic', brain:'liam',   s:{hp:2.2,dmg:2.2,spd:1.1,rate:.6,aim:1.3}, perks:['big','triple'], desc:'Huge tank with three big shots'},
 };
+const SECRET_KEYS=['VOIDRAY','CRYSTAL','DRAGON'];
 // Holiday tanks and bosses only show up in their month: Christmas in December, New Year in January.
 const holidayKey=()=>{ const m=new Date().getMonth(); return m===11?'CHRISTMAS':m===0?'NEWYEAR':null; };
-const seasonOn=k=>!SPECIAL_TANKS[k].season || SPECIAL_TANKS[k].season===holidayKey();
+const seasonOn=k=>!SPECIAL_TANKS[k].secret && (!SPECIAL_TANKS[k].season || SPECIAL_TANKS[k].season===holidayKey());
 // How each code tank looks. armor 0-3 (plates), spikes, gun: long|fat|twin|gatling|triple|cannon, glow = aura color, stripe = racing stripe, fin = back fins
 const LOOKS={
   LIAMSTRONG:{armor:1,gun:'long',star:1}, SPEEDY:{gun:'twin',stripe:'#fff',fin:1}, TURBO:{gun:'long',stripe:'#fff',fin:2}, BULLDOZER:{armor:1,plow:1,gun:'fat'},
@@ -2021,6 +2064,7 @@ const LOOKS={
   ULTRATANK:{armor:3,spikes:1,gun:'triple',star:1,fin:2,glow:'#a58bff',crown:0},
   CHRISTMAS:{armor:1,gun:'long',star:1,glow:'#ff3b3b',stripe:'#fff'},
   NEWYEAR:{armor:1,gun:'twin',star:1,glow:'#ffd23f',stripe:'#c0c0c0'},
+  VOIDRAY:{armor:1,gun:'cannon',glow:'#8a2be2',stripe:'#c0a0ff'}, CRYSTAL:{armor:2,gun:'fat',glow:'#8ff0ff'}, DRAGON:{armor:2,spikes:1,gun:'triple',glow:'#ff7a2f',fin:2},
   OMEGATANK:{armor:4,spikes:1,gun:'triple',star:1,fin:2,glow:'#ffcc00',crown:1},
 };
 function drawLookBody(t,R,L,tm){   // body is drawn pointing right (+x); we draw on top of it
@@ -2131,7 +2175,7 @@ function renderTankStore(){
   const box=document.getElementById('tankStore'); if(!box) return; box.innerHTML='';
   document.querySelectorAll('.tmMirror').forEach(e=>e.textContent=getTM().toLocaleString()); document.getElementById('tmBuy1').disabled=prog.points<10; document.getElementById('tmBuy10').disabled=prog.points<100;
   const own=ownedTanks();
-  for(const key of Object.keys(SPECIAL_TANKS)){ if(!seasonOn(key) && !own.includes(key)) continue; const sp=SPECIAL_TANKS[key], price=TIER_PRICE[sp.tier], has=own.includes(key), using=my.stats&&my.stats.look===key;
+  for(const key of Object.keys(SPECIAL_TANKS)){ if(SPECIAL_TANKS[key].secret || (!seasonOn(key) && !own.includes(key))) continue; const sp=SPECIAL_TANKS[key], price=TIER_PRICE[sp.tier], has=own.includes(key), using=my.stats&&my.stats.look===key;
     const row=document.createElement('div'); row.className='shopitem'+(using?' tsown':'');
     const TC={common:'#9aa0a6',rare:'#2b6cd9',epic:'#19a974',super:'#e0402c',ultra:'#6d4bd8',omega:'#e0a800'}[sp.tier];
     row.innerHTML= has ? '<div class="tsrow"><span class="chip" style="background:'+sp.color+'">'+(['super','ultra','omega'].includes(sp.tier)?'OP':(TIERS_TXT[sp.tier]||'').slice(0,3).toUpperCase())+'</span><span class="si-text"><b>'+esc(key.charAt(0)+key.slice(1).toLowerCase())+'</b> <small>Code: <b>'+key+'</b> · '+esc(sp.desc)+'</small></span></div><div class="tsstats">'+esc(statLine(sp.s,sp.perks))+'</div>'
@@ -2262,6 +2306,7 @@ document.getElementById('nextBtn').onclick=e=>{
   else if(nx==='tround') tour.round++;
   else if(nx==='trestart') tour.round=1;
   else if(nx==='campaign') mode='campaign';
+  else if(nx==='dungeonback') mode='campaign';
   else if(nx==='coopup') duo.lvl++;
   else if(nx==='netagain'){ netSend({t:'again'}); document.getElementById('banner').hidden=true; return; }
   if(net.role==='guest') return;
@@ -2283,6 +2328,7 @@ function frame(){
   sparks=sparks.filter(s=>s.life>0);
   for(const f of floaters){ f.y-= f.max>80 ? 0 : .4; f.life--; }
   floaters=floaters.filter(f=>f.life>0);
+  if(mode==='campaign' && secret && tanks[0].alive && Math.hypot(tanks[0].x-secret.x,tanks[0].y-secret.y)<44){ secret=null; enterDungeon(); }
   draw(); updatePanels();
   requestAnimationFrame(frame);
 }
@@ -2593,7 +2639,7 @@ const TUT=[
   [null,'That\'s it, commander! Press the Tutorial button any time to see this again. Good luck! 💥'],
 ];
 let tutOn=false, tutI=0, menuOn=false; var screen='battle';
-function showScreen(n){ screen=n; if(n==='story' && typeof renderStory==='function') renderStory(); document.querySelectorAll('.screen').forEach(x=>x.hidden=x.dataset.screen!==n); window.scrollTo({top:0,behavior:'instant'}); }
+function showScreen(n){ screen=n; if(n==='story' && typeof renderStory==='function') renderStory(); if(n==='secret') renderSecret(); document.querySelectorAll('.screen').forEach(x=>x.hidden=x.dataset.screen!==n); window.scrollTo({top:0,behavior:'instant'}); }
 const tutEl=document.getElementById('tut'), tutSpot=document.getElementById('tutSpot'), tutArrow=document.getElementById('tutArrow'), tutBox=document.getElementById('tutBox');
 function tutPlace(){
   if(!tutOn) return;
