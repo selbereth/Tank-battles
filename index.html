@@ -906,6 +906,9 @@ const TIERS=[
   {name:'Diamond Cup', need:7, map:5, base:26, prize:350, color:'#4fd1e0'},
 ];
 let secret=null, dungeonPick=null, dungeonFrom='campaign';
+let holes=[];   // Void Ray black holes: {x,y,t} (t = ticks left)
+const HOLE_LIFE=200, HOLE_R=190;
+const holeR=h=>HOLE_R*Math.min(1,(HOLE_LIFE-h.t)/20,h.t/20);   // grows, then shrinks away
 let mode='campaign', tour=null, curMap=MAPS[0], diff=1, hz={mines:true,strikes:true};
 function tourPlan(){
   const T=TIERS[tour.tier], L=T.base+tour.round*2;
@@ -1138,7 +1141,7 @@ function startLevel(){
     you.y = PLAYER_SPAWN[1]-60; you.lastY=you.y;
     tanks.splice(1,0,mate);
   }
-  bullets=[]; sparks=[]; pickups=[]; floaters=[]; over=false;
+  bullets=[]; sparks=[]; pickups=[]; floaters=[]; over=false; holes=[];
   WALL_LAYOUT = curMap.walls;
   WALLS = WALL_LAYOUT.slice(); quiet = 0; crumbled = false; rebuildNav(); setupHazards();
   if(mode==='duo') for(const t of tanks) pushOutOfWalls(t);
@@ -1274,6 +1277,17 @@ function burst(x,y,col,n){
 
 function tick(){
   if(over || (mode==='royale' && royale && royale.landing)) return;
+  // black holes pull in everything except your tank: tanks fall in and die, bullets and pickups get sucked up
+  for(const h of holes){
+    h.t--; const R=holeR(h);
+    for(const t of tanks){ if(!t.alive || t===tanks[0]) continue;
+      const d=Math.hypot(t.x-h.x,t.y-h.y); if(d>=R) continue;
+      if(d<30){ t.alive=false; t.hp=0; t.power=null; burst(t.x,t.y,'#222',30); dropAbility(t.x,t.y); continue; }
+      t.x+=(h.x-t.x)*.05; t.y+=(h.y-t.y)*.05; pushOutOfWalls(t); }
+    for(const b of bullets){ const d=Math.hypot(b.x-h.x,b.y-h.y); if(d<R){ if(d<24) b.life=0; else { b.x+=(h.x-b.x)*.12; b.y+=(h.y-b.y)*.12; } } }
+    pickups=pickups.filter(k=>Math.hypot(k.x-h.x,k.y-h.y)>=R*.6);
+  }
+  holes=holes.filter(h=>h.t>0);
   for(const t of tanks){
     if(!t.alive) continue;
     t.hurt++;
@@ -1384,6 +1398,7 @@ function tick(){
         if(b.freeze && !(t.iceCd>0) && !t.superT){ t.frozen=t.boss?40:60; t.iceCd=t.frozen+90; burst(t.x,t.y,'#7fe3ff',10); }   // can't be frozen again right away
         if(t.hp<=0){
           if(t.royaleBoss && b.owner===tanks[0]) royaleBossBeaten();
+          if(b.owner===tanks[0] && tanks[0].look===LOOKS.VOIDRAY) holes.push({x:t.x,y:t.y,t:HOLE_LIFE});   // Void Ray: a black hole opens where it kills
           t.alive=false; t.hp=0; t.power=null; burst(t.x,t.y,'#ff7a2f',40); burst(t.x,t.y,'#555',25);
           dropAbility(t.x,t.y);
         }
@@ -1720,10 +1735,22 @@ function drawTree(w){
   ctx.fillStyle='#4aa145'; ctx.beginPath(); ctx.arc(cx-8,cy-11,6,0,TAU); ctx.fill();
 }
 const bushBlobs=[[0,0,.62],[-.45,-.2,.42],[.42,-.25,.42],[-.15,.45,.4],[.4,.35,.38],[-.5,.3,.34],[.05,-.5,.36]];
+function drawHoles(){
+  for(const h of holes){
+    const R=holeR(h), age=HOLE_LIFE-h.t; if(R<=0) continue;
+    const g=ctx.createRadialGradient(h.x,h.y,0,h.x,h.y,R);
+    g.addColorStop(0,'#000'); g.addColorStop(.6,'#000'); g.addColorStop(.85,'#2a0a4a'); g.addColorStop(1,'rgba(90,40,140,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(h.x,h.y,R,0,TAU); ctx.fill();
+    ctx.strokeStyle='rgba(190,140,255,.7)'; ctx.lineWidth=3;
+    for(let i=0;i<16;i++){ const a=i*TAU/16+age*.09, r=R*(.35+.6*((i*37)%10)/10);
+      ctx.beginPath(); ctx.arc(h.x,h.y,r,a,a+.5); ctx.stroke(); }
+  }
+}
 function drawBushes(){
   const bs=curMap.bushes; if(!bs) return;
   const you=tanks[0];
   for(const b of bs){
+    if(holes.some(h=>Math.hypot(b.x-h.x,b.y-h.y)<holeR(h))) continue;   // a black hole sucks the bush away
     // see-through if you are inside, or if a bot in the bush is close to you
     const seeThru=tanks.some(t=>t.alive && Math.hypot(t.x-b.x,t.y-b.y)<b.r-4 && (t.team==='you' || (you && you.alive && Math.hypot(t.x-you.x,t.y-you.y)<BUSH_SEE)));
     ctx.globalAlpha=seeThru?.42:.96;
@@ -1767,6 +1794,7 @@ function drawWorld(){
     ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,TAU); ctx.fill();
   }
   drawBushes();
+  drawHoles();
   drawZone();
   if(secret){ const pulse=1+Math.sin(Date.now()/300)*.08; ctx.save(); ctx.translate(secret.x,secret.y);
     ctx.fillStyle='#8a2be255'; ctx.beginPath(); ctx.arc(0,0,30*pulse,0,TAU); ctx.fill();
