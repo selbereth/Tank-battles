@@ -1326,10 +1326,10 @@ function tick(){
       t.unstick=0;
     }
     const drive=clamp(c.drive||0,-1,1), turn=clamp(c.turn||0,-1,1);
-    const spd = 2.2 * t.spd * (has('speed') ? 1.6 : 1) * (t.boss ? .8 : 1);
+    const spd = t.flying ? 2.2*3.4 : 2.2 * t.spd * (has('speed') ? 1.6 : 1) * (t.boss ? .8 : 1);   // flying Dragon: 2x the fastest tank (Turbo is 1.7)
     t.a += turn*(has('speed')?0.07:0.05);
     t.x += Math.cos(t.a)*drive*spd; t.y += Math.sin(t.a)*drive*spd;
-    pushOutOfWalls(t);
+    if(t.flying){ const Rf=radiusOf(t); t.x=clamp(t.x,Rf,W-Rf); t.y=clamp(t.y,Rf,H-Rf); } else pushOutOfWalls(t);   // wings fly over walls
     t.vx=t.x-t.lastX; t.vy=t.y-t.lastY;
     const moved=Math.hypot(t.vx,t.vy);
     if(!manual && Math.abs(drive)>.3 && moved<.4){ if(++t.stuck>25){ t.unstick=35; t.stuck=0; } } else t.stuck=0;
@@ -1780,6 +1780,10 @@ addEventListener('keydown',e=>{
   const t=e.target; if(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT')) return;
   if(menuOn||tutOn||paused||lockedOut||screen!=='battle'||mode==='duo'||mode==='online') return;
   if(tanks[0] && tanks[0].look===LOOKS.CRYSTAL){ e.preventDefault(); crystalTeleport(e.code==='KeyK'?'enemy':'safe'); }
+  else if(tanks[0] && tanks[0].alive && !over && tanks[0].look===LOOKS.DRAGON && e.code==='KeyK'){   // Dragon: spread wings / land
+    e.preventDefault(); const y=tanks[0]; y.flying=!y.flying;
+    burst(y.x,y.y,'#ff7a2f',20); float(y.x,y.y-60,y.flying?'Wings out! 🐉':'Landing','#ff9a4f',60);
+    if(!y.flying) pushOutOfWalls(y); }
 });
 function drawHoles(){
   for(const h of holes){
@@ -1876,8 +1880,17 @@ function drawTank(t){
   if(t.team==='you'){ ctx.fillStyle='#ffffff55'; ctx.beginPath(); ctx.arc(t.x,t.y,R+6,0,TAU); ctx.fill(); }
   const L=t.look||null;
   if(L&&L.glow){ const pu=.5+.5*Math.sin(performance.now()/220); ctx.save(); ctx.globalAlpha=(.16+.2*pu)*(ghost?.4:1); ctx.fillStyle=L.glow; ctx.beginPath(); ctx.arc(t.x,t.y,R*(1.5+.15*pu),0,TAU); ctx.fill(); ctx.restore(); }
+  if(t.flying){ ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(t.x+12,t.y+18,R*1.1,R*.75,0,0,TAU); ctx.fill(); }   // shadow on the ground
   ctx.save(); ctx.translate(t.x,t.y);
   ctx.save(); ctx.rotate(t.a);
+  if(t.flying){   // dragon wings, flapping
+    const fl=.8+.2*Math.sin(performance.now()/70);
+    for(const sg of [-1,1]){
+      ctx.fillStyle='#a5201a'; ctx.strokeStyle='#4a0d0a'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(R*.3,sg*R*.6); ctx.lineTo(-R*.2,sg*R*2.9*fl); ctx.lineTo(-R*.8,sg*R*1.9*fl); ctx.lineTo(-R*1.3,sg*R*2.4*fl); ctx.lineTo(-R*1.2,sg*R*.7); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle='#ff7a2f'; ctx.beginPath(); ctx.moveTo(R*.1,sg*R*.8); ctx.lineTo(-R*.2,sg*R*2.9*fl); ctx.moveTo(-R*.4,sg*R*.8); ctx.lineTo(-R*.8,sg*R*1.9*fl); ctx.stroke();
+    }
+  }
   ctx.fillStyle='#2b2b2b'; ctx.fillRect(-R,-R,R*2,R*.45); ctx.fillRect(-R,R-R*.45,R*2,R*.45);
   ctx.fillStyle=t.type.color; ctx.fillRect(-R+2,-R+R*.33,R*2-4,R*2-R*.66);
   if(t.boss){ ctx.fillStyle='#c62828'; ctx.fillRect(-R+6,-4,R*2-12,8); }
@@ -2127,7 +2140,7 @@ const SPECIAL_TANKS = {
   NEWYEAR: {season:'NEWYEAR', name:'New Year Tank', color:'#ffd23f', tier:'epic', brain:'liam', s:{hp:1.7,dmg:1.4,spd:1.1,rate:.85,aim:1.2}, perks:['giant'], desc:'Shiny gold tank for New Year. Beat the New Year boss to get it free!'},
   VOIDRAY:  {secret:true, name:'Void Ray',  color:'#3b0a5c', tier:'epic', brain:'hunt',  s:{hp:1.4,dmg:1.6,spd:1.2,rate:.8,aim:1.4}, perks:['ghost'], desc:'Hides from enemies in the dark'},
   CRYSTAL:  {secret:true, name:'Crystal',   color:'#8ff0ff', tier:'epic', brain:'circle', s:{hp:1.8,dmg:1.2,spd:1,rate:1,aim:1.1}, perks:[], desc:'Tough and it can teleport! Press K to jump next to an enemy, L to jump to a safe place.'},
-  DRAGON:   {secret:true, name:'Dragon',    color:'#d6261c', tier:'epic', brain:'liam',   s:{hp:2.2,dmg:2.2,spd:1.1,rate:.6,aim:1.3}, perks:['big','triple'], desc:'Huge tank with three big shots'},
+  DRAGON:   {secret:true, name:'Dragon',    color:'#d6261c', tier:'epic', brain:'liam',   s:{hp:2.2,dmg:2.2,spd:1.1,rate:.6,aim:1.3}, perks:['big','triple'], desc:'Huge tank with three big shots. Press K to spread your wings and fly (2x faster than the fastest tank) over walls. Press K again to land.'},
 };
 const SECRET_KEYS=['VOIDRAY','CRYSTAL','DRAGON'];
 // Holiday tanks and bosses only show up in their month: Christmas in December, New Year in January.
