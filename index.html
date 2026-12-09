@@ -906,7 +906,7 @@ const TIERS=[
   {name:'Diamond Cup', need:7, map:5, base:26, prize:350, color:'#4fd1e0'},
 ];
 let secrets=[], dungeonPick=null, dungeonFrom='campaign', dungeonMapIdx=null;
-let holes=[];   // Void Ray black holes: {x,y,t} (t = ticks left)
+let holes=[], crystals=[], teleCd=0;   // crystals: left behind by the Crystal tank's teleport   // Void Ray black holes: {x,y,t} (t = ticks left)
 const HOLE_LIFE=200, HOLE_R=190;
 const holeR=h=>HOLE_R*Math.min(1,(HOLE_LIFE-h.t)/20,h.t/20);   // grows, then shrinks away
 let mode='campaign', tour=null, curMap=MAPS[0], diff=1, hz={mines:true,strikes:true};
@@ -1050,6 +1050,7 @@ function makeTank(spec, x, y, team){
 }
 
 function startLevel(){
+  if(my.stats && SECRET_KEYS.includes(my.stats.look)){ const sp=SPECIAL_TANKS[my.stats.look]; my.stats.s=sp.s; my.stats.perks=sp.perks||[]; }   // pick up changes to secret tanks
   setWorld(mode==='royale');
   if(typeof screen!=='undefined' && screen!=='battle') showScreen('battle');
   let plan, intro, intro2=null, label, num;
@@ -1141,7 +1142,7 @@ function startLevel(){
     you.y = PLAYER_SPAWN[1]-60; you.lastY=you.y;
     tanks.splice(1,0,mate);
   }
-  bullets=[]; sparks=[]; pickups=[]; floaters=[]; over=false; holes=[];
+  bullets=[]; sparks=[]; pickups=[]; floaters=[]; over=false; holes=[]; crystals=[]; teleCd=0;
   WALL_LAYOUT = curMap.walls;
   WALLS = WALL_LAYOUT.slice(); quiet = 0; crumbled = false; rebuildNav(); setupHazards();
   if(mode==='duo') for(const t of tanks) pushOutOfWalls(t);
@@ -1288,6 +1289,9 @@ function tick(){
     pickups=pickups.filter(k=>Math.hypot(k.x-h.x,k.y-h.y)>=R*.6);
   }
   holes=holes.filter(h=>h.t>0);
+  if(teleCd>0) teleCd--;
+  for(const c of crystals){ c.t--; for(const b of bullets) if(Math.hypot(b.x-c.x,b.y-c.y)<28){ b.life=0; burst(b.x,b.y,'#8ff0ff',6); } }   // the crystal blocks bullets
+  crystals=crystals.filter(c=>c.t>0);
   for(const t of tanks){
     if(!t.alive) continue;
     t.hurt++;
@@ -1737,6 +1741,46 @@ function drawTree(w){
   ctx.fillStyle='#4aa145'; ctx.beginPath(); ctx.arc(cx-8,cy-11,6,0,TAU); ctx.fill();
 }
 const bushBlobs=[[0,0,.62],[-.45,-.2,.42],[.42,-.25,.42],[-.15,.45,.4],[.4,.35,.38],[-.5,.3,.34],[.05,-.5,.36]];
+function drawCrystals(){
+  for(const c of crystals){
+    const a=Math.min(1,c.t/20), S=30;
+    ctx.save(); ctx.translate(c.x,c.y); ctx.globalAlpha=a;
+    ctx.fillStyle='rgba(143,240,255,.25)'; ctx.beginPath(); ctx.arc(0,0,S+10,0,TAU); ctx.fill();
+    ctx.fillStyle='#8ff0ff'; ctx.strokeStyle='#e8ffff'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(0,-S*1.3); ctx.lineTo(S*.7,0); ctx.lineTo(0,S*1.3); ctx.lineTo(-S*.7,0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#ffffff99'; ctx.beginPath(); ctx.moveTo(0,-S*1.3); ctx.lineTo(S*.7,0); ctx.lineTo(0,0); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+function crystalTeleport(kind){
+  const you=tanks[0]; if(!you||!you.alive||over||teleCd>0) return;
+  const R=radiusOf(you)+4, others=tanks.filter(o=>o!==you && o.alive); if(!others.length) return;
+  let spot=null;
+  if(kind==='enemy'){   // next to the closest bad guy
+    const e=others.reduce((a,b)=>Math.hypot(a.x-you.x,a.y-you.y)<Math.hypot(b.x-you.x,b.y-you.y)?a:b);
+    const d=radiusOf(e)+R+30;
+    for(let i=0;i<16&&!spot;i++){ const a=i*TAU/16, x=e.x+Math.cos(a)*d, y=e.y+Math.sin(a)*d;
+      if(x>R&&y>R&&x<W-R&&y<H-R && !hitsWall(x,y,R)) spot={x,y}; }
+  } else {   // the open spot (within reach) that is farthest from every bad guy, and inside the red zone in a royale
+    let best=-1;
+    for(const p of NAV){
+      if(Math.hypot(p.x-you.x,p.y-you.y)>900) continue;
+      if(mode==='royale' && royale && Math.hypot(p.x-ROYALE_C[0],p.y-ROYALE_C[1])>royale.r-80) continue;
+      let m=1e9; for(const o of others){ const d=Math.hypot(p.x-o.x,p.y-o.y); if(d<m){ m=d; if(m<best) break; } }
+      if(m>best){ best=m; spot={x:p.x,y:p.y}; } }
+  }
+  if(!spot) return;
+  crystals.push({x:you.x,y:you.y,t:120});   // a crystal stays behind for 2 seconds
+  burst(you.x,you.y,'#8ff0ff',30);
+  you.x=spot.x; you.y=spot.y; you.lastX=spot.x; you.lastY=spot.y; you.navPt=null; pushOutOfWalls(you);
+  burst(you.x,you.y,'#8ff0ff',30); teleCd=90;
+}
+addEventListener('keydown',e=>{
+  if(e.repeat || (e.code!=='KeyK' && e.code!=='KeyL')) return;
+  const t=e.target; if(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT')) return;
+  if(menuOn||tutOn||paused||lockedOut||screen!=='battle'||mode==='duo'||mode==='online') return;
+  if(tanks[0] && tanks[0].look===LOOKS.CRYSTAL){ e.preventDefault(); crystalTeleport(e.code==='KeyK'?'enemy':'safe'); }
+});
 function drawHoles(){
   for(const h of holes){
     const R=holeR(h), age=HOLE_LIFE-h.t; if(R<=0) continue;
@@ -1797,6 +1841,7 @@ function drawWorld(){
   }
   drawBushes();
   drawHoles();
+  drawCrystals();
   drawZone();
   for(const secret of secrets){ const pulse=1+Math.sin(Date.now()/300)*.08; ctx.save(); ctx.translate(secret.x,secret.y);
     ctx.fillStyle='#8a2be255'; ctx.beginPath(); ctx.arc(0,0,30*pulse,0,TAU); ctx.fill();
@@ -2081,7 +2126,7 @@ const SPECIAL_TANKS = {
   CHRISTMAS: {season:'CHRISTMAS', name:'Christmas Tank', color:'#c81d25', tier:'epic', brain:'circle', s:{hp:1.6,dmg:1.4,spd:1.1,rate:.9,aim:1.2}, perks:['homing'], desc:'Festive and strong. Beat the Christmas boss in the battle royale to get it free!'},
   NEWYEAR: {season:'NEWYEAR', name:'New Year Tank', color:'#ffd23f', tier:'epic', brain:'liam', s:{hp:1.7,dmg:1.4,spd:1.1,rate:.85,aim:1.2}, perks:['giant'], desc:'Shiny gold tank for New Year. Beat the New Year boss to get it free!'},
   VOIDRAY:  {secret:true, name:'Void Ray',  color:'#3b0a5c', tier:'epic', brain:'hunt',  s:{hp:1.4,dmg:1.6,spd:1.2,rate:.8,aim:1.4}, perks:['ghost'], desc:'Hides from enemies in the dark'},
-  CRYSTAL:  {secret:true, name:'Crystal',   color:'#8ff0ff', tier:'epic', brain:'circle', s:{hp:1.8,dmg:1.2,spd:1,rate:1,aim:1.1}, perks:['shield'], desc:'A shiny crystal that bounces bullets'},
+  CRYSTAL:  {secret:true, name:'Crystal',   color:'#8ff0ff', tier:'epic', brain:'circle', s:{hp:.5,dmg:1.2,spd:1,rate:1,aim:1.1}, perks:[], desc:'Fragile, but it can teleport! Press K to jump next to an enemy, L to jump to a safe place.'},
   DRAGON:   {secret:true, name:'Dragon',    color:'#d6261c', tier:'epic', brain:'liam',   s:{hp:2.2,dmg:2.2,spd:1.1,rate:.6,aim:1.3}, perks:['big','triple'], desc:'Huge tank with three big shots'},
 };
 const SECRET_KEYS=['VOIDRAY','CRYSTAL','DRAGON'];
