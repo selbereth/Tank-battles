@@ -905,7 +905,7 @@ const TIERS=[
   {name:'Gold Cup',    need:5, map:4, base:18, prize:200, color:'#e0b400'},
   {name:'Diamond Cup', need:7, map:5, base:26, prize:350, color:'#4fd1e0'},
 ];
-let secret=null, dungeonPick=null, dungeonFrom='campaign';
+let secrets=[], dungeonPick=null, dungeonFrom='campaign', dungeonMapIdx=null;
 let holes=[];   // Void Ray black holes: {x,y,t} (t = ticks left)
 const HOLE_LIFE=200, HOLE_R=190;
 const holeR=h=>HOLE_R*Math.min(1,(HOLE_LIFE-h.t)/20,h.t/20);   // grows, then shrinks away
@@ -1078,7 +1078,7 @@ function startLevel(){
     intro='Chapter '+(storyCh+1)+': '+C.title; intro2=C.boss?'vs '+C.boss.name:null; label='Story · '+C.title; num='Chapter '+(storyCh+1);
     hz={mines:true,strikes:true};
   } else if(mode==='dungeon'){
-    diff=10; curMap=MAPS[Math.floor(Math.random()*MAPS.length)]; plan=[...levelPlan(10), bossSpec(10)];
+    diff=10; curMap=MAPS[dungeonMapIdx!=null ? dungeonMapIdx%MAPS.length : Math.floor(Math.random()*MAPS.length)]; plan=[...levelPlan(10), bossSpec(10)];
     intro='Secret dungeon!'; intro2='Beat them all to unlock a secret tank'; label='Secret dungeon'; num='Dungeon';
     hz={mines:true,strikes:true};
   } else if(mode==='royale'){
@@ -1152,7 +1152,7 @@ function startLevel(){
   buildMaps();
   document.getElementById('bestNum').textContent = best;
   buildEnemies(); buildCards(); renderAdmin();
-  secret = (mode==='campaign'||mode==='royale') ? pickSecret() : null;
+  { const sp=mode==='campaign'?pickSecret():null; secrets = mode==='royale' ? royaleSpots() : (sp?[sp]:[]); }
   float(W/2, H/2, intro, '#ffffff', 110);
   if(intro2) float(W/2, H/2+50, intro2, '#ffd23f', 110);
   if(you.perks.size) float(W/2, H/2+100, 'Upgrades: '+[...you.perks].map(id=>ABILITIES.find(a=>a.id===id).name).join(', '), '#7fe3ff', 110);
@@ -1432,7 +1432,8 @@ function setWorld(big){ W = big ? ROYALE_W : VW; H = big ? ROYALE_H : VH; }
 function royaleMap(){
   const walls=[], bushes=[], rnd=Math.random;
   const regions=[{name:'Snowy Island', x:0, y:0, w:ROYALE_W, h:ROYALE_H, ground:'#e6eef6', grid:'#c9d8e5'}];
-  const addWall=(x,y,w,h)=>walls.push({x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h),c:'#9cc6e6',t:'#e4f3ff'});   // ice blocks
+  const clearOf=(x,y,w,h)=>ROYALE_SPOTS.every(([fx,fy])=>{ const sx=fx*ROYALE_W, sy=fy*ROYALE_H, nx=Math.max(x,Math.min(sx,x+w)), ny=Math.max(y,Math.min(sy,y+h)); return Math.hypot(sx-nx,sy-ny)>110; });   // keep the secret spots clear of walls
+  const addWall=(x,y,w,h)=>clearOf(x,y,w,h) && walls.push({x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h),c:'#9cc6e6',t:'#e4f3ff'});   // ice blocks
   for(let i=0;i<130;i++){ const w=60+rnd()*170, h=40+rnd()*120; addWall(rnd()*(ROYALE_W-w-40)+20, rnd()*(ROYALE_H-h-40)+20, w,h); }
   for(let i=0;i<70;i++) bushes.push({x:Math.round(rnd()*(ROYALE_W-80)+40), y:Math.round(rnd()*(ROYALE_H-80)+40), r:38});   // snow bushes
   return {name:'Snowy Island', snow:true, ground:'#e6eef6', grid:'#c9d8e5', wall:'#9cc6e6', top:'#e4f3ff', regions, walls, bushes};
@@ -1458,17 +1459,18 @@ function royaleLand(wx,wy){
   royale.landing=false; royaleFollow();
   float(you.x, you.y-70, 'Landed!', '#fff36b', 110);
 }
+// Battle royale has 5 secret spots, always in the same places, and each one leads to a different dungeon
+const ROYALE_SPOTS=[[.72,.28],[.18,.22],[.5,.78],[.86,.8],[.3,.55]];
+function royaleSpots(){
+  return ROYALE_SPOTS.map(([fx,fy],i)=>({x:Math.round(ROYALE_W*fx), y:Math.round(ROYALE_H*fy), map:i}));   // exact places, so they never move
+}
 function pickSecret(){
-  if(mode==='royale'){   // the same spot every time: the open point nearest the north-east of the big map
-    const tx=ROYALE_W*.72, ty=ROYALE_H*.28;
-    let best=null; for(const p of NAV){ const d=Math.hypot(p.x-tx,p.y-ty); if(!best||d<best.d) best={x:p.x,y:p.y,d}; }
-    return best? {x:best.x, y:best.y} : null;
-  }
   const far=NAV.filter(p=>Math.hypot(p.x-PLAYER_SPAWN[0],p.y-PLAYER_SPAWN[1])>380 && BOT_SPAWNS.every(b=>Math.hypot(p.x-b[0],p.y-b[1])>120));
   if(!far.length || Math.random()<.4) return null;   // about 6 in 10 battles have a secret spot
   const p=far[Math.floor(Math.random()*far.length)]; return {x:p.x, y:p.y};
 }
-function enterDungeon(){
+function enterDungeon(spot){
+  dungeonMapIdx = spot && spot.map!=null ? spot.map : null;
   dungeonPick=SECRET_KEYS[Math.floor(Math.random()*SECRET_KEYS.length)];
   dungeonFrom=mode; mode='dungeon'; startLevel();
 }
@@ -1796,7 +1798,7 @@ function drawWorld(){
   drawBushes();
   drawHoles();
   drawZone();
-  if(secret){ const pulse=1+Math.sin(Date.now()/300)*.08; ctx.save(); ctx.translate(secret.x,secret.y);
+  for(const secret of secrets){ const pulse=1+Math.sin(Date.now()/300)*.08; ctx.save(); ctx.translate(secret.x,secret.y);
     ctx.fillStyle='#8a2be255'; ctx.beginPath(); ctx.arc(0,0,30*pulse,0,TAU); ctx.fill();
     ctx.strokeStyle='#c28bff'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,22,0,TAU); ctx.stroke();
     ctx.fillStyle='#fff'; ctx.font='700 24px Inter, system-ui, sans-serif'; ctx.textAlign='center'; ctx.fillText('?',0,8); ctx.restore(); }
@@ -2361,7 +2363,7 @@ function frame(){
   sparks=sparks.filter(s=>s.life>0);
   for(const f of floaters){ f.y-= f.max>80 ? 0 : .4; f.life--; }
   floaters=floaters.filter(f=>f.life>0);
-  if((mode==='campaign'||(mode==='royale'&&!royale.landing)) && secret && tanks[0].alive && Math.hypot(tanks[0].x-secret.x,tanks[0].y-secret.y)<44){ secret=null; enterDungeon(); }
+  if((mode==='campaign'||(mode==='royale'&&!royale.landing)) && secrets.length && tanks[0].alive){ const hit=secrets.find(sp=>Math.hypot(tanks[0].x-sp.x,tanks[0].y-sp.y)<44); if(hit){ secrets=secrets.filter(sp=>sp!==hit); enterDungeon(hit); } }
   draw(); updatePanels();
   requestAnimationFrame(frame);
 }
