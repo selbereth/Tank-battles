@@ -399,7 +399,7 @@ button{touch-action:manipulation}
   </div>
 
 </section>
-<section class="screen" data-screen="secret" hidden><h2>Secret tanks</h2><p class="note">These tanks are not in the Upgrade shop. Find a secret spot (a glowing purple circle with a ?) in a battle, beat the dungeon behind it, and a secret tank unlocks here.</p><div id="secretList"></div></section>
+<section class="screen" data-screen="secret" hidden><h2>Secret tanks</h2><p class="note">These tanks are not in the Upgrade shop. Find a secret spot (a glowing purple circle with a ?) in a battle, beat the 5-level dungeon behind it, and a secret tank unlocks here.</p><div id="secretList"></div></section>
 <section class="screen" data-screen="story" hidden>
   <div class="scr-top"><button type="button" class="backbtn" data-back>← Back to menu</button><span class="scr-hint">or press Esc</span></div>
   <h2 id="secStory">Story mode: The Crazy Invasion</h2>
@@ -905,7 +905,7 @@ const TIERS=[
   {name:'Gold Cup',    need:5, map:4, base:18, prize:200, color:'#e0b400'},
   {name:'Diamond Cup', need:7, map:5, base:26, prize:350, color:'#4fd1e0'},
 ];
-let secrets=[], dungeonPick=null, dungeonFrom='campaign', dungeonMapIdx=null;
+let secrets=[], dungeonPick=null, dungeonFrom='campaign', dungeonMapIdx=null, dungeonLvl=1;
 let holes=[], crystals=[], teleCd=0;   // crystals: left behind by the Crystal tank's teleport   // Void Ray black holes: {x,y,t} (t = ticks left)
 const HOLE_LIFE=200, HOLE_R=190;
 const holeR=h=>HOLE_R*Math.min(1,(HOLE_LIFE-h.t)/20,h.t/20);   // grows, then shrinks away
@@ -1079,8 +1079,10 @@ function startLevel(){
     intro='Chapter '+(storyCh+1)+': '+C.title; intro2=C.boss?'vs '+C.boss.name:null; label='Story · '+C.title; num='Chapter '+(storyCh+1);
     hz={mines:true,strikes:true};
   } else if(mode==='dungeon'){
-    diff=10; curMap=MAPS[dungeonMapIdx!=null ? dungeonMapIdx%MAPS.length : Math.floor(Math.random()*MAPS.length)]; plan=[...levelPlan(10), bossSpec(10)];
-    intro='Secret dungeon!'; intro2='Beat them all to unlock a secret tank'; label='Secret dungeon'; num='Dungeon';
+    // a dungeon has 5 levels: each one is harder and on a new map, and level 5 has a boss
+    diff=6+2*dungeonLvl; curMap=MAPS[((dungeonMapIdx!=null?dungeonMapIdx:0)+dungeonLvl-1)%MAPS.length];
+    plan=[...levelPlan(diff)]; if(dungeonLvl===5) plan.push(bossSpec(diff));
+    intro='Secret dungeon: level '+dungeonLvl+' of 5'; intro2= dungeonLvl===5 ? 'Beat the boss to unlock a secret tank!' : 'Beat all 5 levels to unlock a secret tank'; label='Dungeon '+dungeonLvl+'/5'; num='Dungeon';
     hz={mines:true,strikes:true};
   } else if(mode==='royale'){
     // Battle royale: 100 tanks on a huge island. You pick where to land, then the red zone shrinks toward the middle.
@@ -1474,7 +1476,7 @@ function pickSecret(){
   const p=far[Math.floor(Math.random()*far.length)]; return {x:p.x, y:p.y};
 }
 function enterDungeon(spot){
-  dungeonMapIdx = spot && spot.map!=null ? spot.map : null;
+  dungeonMapIdx = spot && spot.map!=null ? spot.map : Math.floor(Math.random()*MAPS.length); dungeonLvl=1;
   dungeonPick=SECRET_KEYS[Math.floor(Math.random()*SECRET_KEYS.length)];
   dungeonFrom=mode; mode='dungeon'; startLevel();
 }
@@ -1483,7 +1485,7 @@ function renderSecret(){
   const own=ownedTanks();
   for(const k of SECRET_KEYS){ const sp=SPECIAL_TANKS[k], has=own.includes(k), using=my.stats&&my.stats.look===k;
     const row=document.createElement('div'); row.className='shopitem';
-    row.innerHTML='<span style="flex:none;width:22px;height:22px;border-radius:50%;margin-right:8px;background:'+(has?sp.color:'#bbb')+'"></span><span class="si-text"><b>'+(has?esc(sp.name):'❓ Secret tank')+'</b><small>'+(has?esc(sp.desc):'Find a secret spot in a battle and beat the dungeon.')+'</small></span>';
+    row.innerHTML='<span style="flex:none;width:22px;height:22px;border-radius:50%;margin-right:8px;background:'+(has?sp.color:'#bbb')+'"></span><span class="si-text"><b>'+(has?esc(sp.name):'❓ Secret tank')+'</b><small>'+(has?esc(sp.desc):'Find a secret spot in a battle and beat all 5 dungeon levels.')+'</small></span>';
     const btn=document.createElement('button'); btn.type='button';
     if(has){ btn.textContent=using?'Using it':'Use this tank'; btn.disabled=!!using; btn.onclick=()=>{ equipTank(k); renderSecret(); renderTankStore(); }; }
     else { btn.textContent='🔒 Locked'; btn.disabled=true; }
@@ -1550,12 +1552,15 @@ function checkEnd(){
     else if(you.alive){ prog.cups[tour.tier]=(prog.cups[tour.tier]||0)+1; award(T.prize); text.textContent=T.name+' won!'; sub.textContent='Champion! +'+T.prize+' points.'; btn.textContent='Back to the levels'; btn.dataset.next='campaign'; }
     else { text.textContent='Knocked out in round '+tour.round; sub.textContent='Try the '+T.name+' again from round 1.'; btn.textContent='Try again'; btn.dataset.next='trestart'; }
   } else if(mode==='dungeon'){
-    if(you.alive){
+    if(you.alive && dungeonLvl<5){
+      award(10); text.textContent='Dungeon level '+dungeonLvl+' cleared!'; sub.textContent='+10 points. Next: level '+(dungeonLvl+1)+' of 5'+(dungeonLvl+1===5?', with a boss!':'.');
+      btn.textContent='Next dungeon level'; btn.dataset.next='dungeonnext';
+    } else if(you.alive){
       const k=dungeonPick, had=ownedTanks().includes(k); if(!had) store.set('tank-owned',[...ownedTanks(),k]); renderTankStore(); award(40);
-      text.textContent='Dungeon cleared!';
+      text.textContent='All 5 levels cleared!';
       sub.textContent= had ? 'You already had the '+SPECIAL_TANKS[k].name+'. +40 points.' : 'Secret tank unlocked: '+SPECIAL_TANKS[k].name+'! Find it in Secret tanks. +40 points.';
       btn.textContent='Back to the level'; btn.dataset.next='dungeonback';
-    } else { text.textContent='The dungeon got you'; sub.textContent='Try the dungeon again.'; btn.textContent='Try again'; btn.dataset.next='retry'; }
+    } else { dungeonLvl=1; text.textContent='The dungeon got you'; sub.textContent='Start the dungeon again from level 1.'; btn.textContent='Try again'; btn.dataset.next='retry'; }
   } else if(mode==='royale'){
     const N=royale.n, place= you.alive ? 1 : (royale.place||N);
     const pts= place===1 ? 60 : Math.max(5, Math.round(50*(N-place)/(N-1))+5);
@@ -2400,6 +2405,7 @@ document.getElementById('nextBtn').onclick=e=>{
   else if(nx==='trestart') tour.round=1;
   else if(nx==='campaign') mode='campaign';
   else if(nx==='dungeonback') mode=dungeonFrom;
+  else if(nx==='dungeonnext') dungeonLvl++;
   else if(nx==='coopup') duo.lvl++;
   else if(nx==='netagain'){ netSend({t:'again'}); document.getElementById('banner').hidden=true; return; }
   if(net.role==='guest') return;
