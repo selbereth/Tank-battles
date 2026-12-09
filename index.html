@@ -303,7 +303,7 @@ button{touch-action:manipulation}
     <p class="note">Only admins see this. Drag any tank or wall in the arena to move it (walls stay where you put them). Pick a tank here, or click it in the arena, to give it abilities or take them away for this battle.</p>
     <label class="crow"><span>Tank</span><select id="admSel" aria-label="Tank to change"></select></label>
     <div class="admab" id="admAb" role="group" aria-label="Abilities"></div>
-    <div class="ed-actions"><button type="button" id="admHeal">Full health</button><button type="button" id="admClear">Remove all abilities</button><button type="button" id="admLogout" hidden>Stop being admin</button></div>
+    <div class="ed-actions"><button type="button" id="admHeal">Full health</button><button type="button" id="admClear">Remove all abilities</button><button type="button" id="admUnlock">Unlock all tanks</button><button type="button" id="admLogout" hidden>Stop being admin</button></div>
     <div class="lockbox" id="lockBox" hidden>
       <h3>Lockdown</h3>
       <p class="note">Lockdown kicks everybody else out of the game right away, until you turn it off. You can still play.</p>
@@ -2360,6 +2360,7 @@ function renderAdmin(){
 }
 admSel.onchange=renderAdmin;
 document.getElementById('admHeal').onclick=()=>{ const t=tanks[+admSel.value]; if(t&&t.alive){ t.hp=t.hpMax; t.frozen=0; float(t.x,t.y-40,'Full health!','#3fbf4f'); } };
+document.getElementById('admUnlock').onclick=()=>{ store.set('tank-owned',Object.keys(SPECIAL_TANKS)); renderTankStore(); if(screen==='secret') renderSecret(); float(tanks[0]?tanks[0].x:W/2,(tanks[0]?tanks[0].y:H/2)-50,'All tanks unlocked!','#ffd23f',110); };
 document.getElementById('admClear').onclick=()=>{ const t=tanks[+admSel.value]; if(t){ t.power=null; t.powerT=0; if(t.perks) t.perks.clear(); t.frozen=0; renderAdmin(); } };
 document.getElementById('admLogout').onclick=()=>{ adminByCode=false; store.set('tank-admin',false); applyAdmin(); };
 CODES['efba3108']={ once:false, run(){ adminByCode=true; store.set('tank-admin',true); applyAdmin(); return 'You are an admin now! Admin tools are under the controls.'; } };
