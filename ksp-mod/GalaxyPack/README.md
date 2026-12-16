@@ -1,10 +1,11 @@
 # Galaxy Pack (Kerbal Space Program planet mod)
 
-Four star systems, built as Kopernicus config files:
-- **Ember** - a warm orange star with three rocky worlds.
-- **Frostline** - a cold blue-white star with an icy moon ring.
-- **Verdant** - a yellow star with a green world that has a big moon.
-- **Tau Ceti (Project Hail Mary)** - inspired by the book's star. Its third planet, **Adrian**, is a warm, watery world the Astrophage-themed story calls home. Other worlds are original.
+Five star systems, built as Kopernicus config files:
+- **Ember** - a warm orange star with a hot rocky world, **Ember I**.
+- **Frostline** - a cold blue-white star with an icy world, **Glacier**.
+- **Verdant** - a yellow star with a huge green world, **Sprout**.
+- **Tri** - a lone star with one big world, **Threeworld**.
+- **Tau Ceti (Project Hail Mary)** - inspired by the book's star. Its third planet, **Adrian**, is a heavy super-Earth with thick CO2 air, the Astrophage homeworld.
 
 Note: The Project Hail Mary system is a fan-made version, not an official copy of the book's data.
 
@@ -14,3 +15,5 @@ Note: The Project Hail Mary system is a fan-made version, not an official copy o
 3. Start KSP and open the Tracking Station. The new stars show up as new systems.
 
 Version 1.1: fixed a bug in 1.0 that placed a star on top of Kerbin's orbit, which could freeze the game.
+
+Version 1.2: all planets are much bigger (Adrian is 3,000 km, 5x Kerbin), and Threeworld has its own star, Tri.
