@@ -17,3 +17,4 @@ Note: The Project Hail Mary system is a fan-made version, not an official copy o
 Version 1.1: fixed a bug in 1.0 that placed a star on top of Kerbin's orbit, which could freeze the game.
 
 Version 1.2: all planets are much bigger (Adrian is 3,000 km, 5x Kerbin), Threeworld has its own star, Tri, and each new star now has its own light and colour (this fixes a flood of star errors in 1.1).
+Version 1.3: gravity grows with size. Every planet is as dense as Kerbin, so Threeworld is 1.33 g, Ember I 1.67 g, Glacier 2 g, Sprout 3.33 g and Adrian 5 g.
