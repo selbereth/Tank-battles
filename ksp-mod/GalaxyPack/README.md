@@ -16,4 +16,4 @@ Note: The Project Hail Mary system is a fan-made version, not an official copy o
 
 Version 1.1: fixed a bug in 1.0 that placed a star on top of Kerbin's orbit, which could freeze the game.
 
-Version 1.2: all planets are much bigger (Adrian is 3,000 km, 5x Kerbin), and Threeworld has its own star, Tri.
+Version 1.2: all planets are much bigger (Adrian is 3,000 km, 5x Kerbin), Threeworld has its own star, Tri, and each new star now has its own light and colour (this fixes a flood of star errors in 1.1).
