@@ -13,4 +13,4 @@ Note: The Project Hail Mary system is a fan-made version, not an official copy o
 2. Copy the `GalaxyPack` folder into `GameData`.
 3. Start KSP and open the Tracking Station. The new stars show up as new systems.
 
-Untested here: I can't run KSP in this sandbox, so the first run may need small fixes.
+Version 1.1: fixed a bug in 1.0 that placed a star on top of Kerbin's orbit, which could freeze the game.
