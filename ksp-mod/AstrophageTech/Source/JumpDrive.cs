@@ -25,6 +25,8 @@ namespace HailMaryJump
         private int windowId;
         private Texture2D icon;
         private List<KeyValuePair<CelestialBody, int>> places;
+        private readonly HashSet<CelestialBody> openSystems = new HashSet<CelestialBody>();
+        private bool openedHome;
 
         // Star distance: about half of Kerbin's distance from the Sun, so the ship doesn't cook.
         private const double StarJumpDistance = 6.8e9;
@@ -111,20 +113,50 @@ namespace HailMaryJump
             {
                 places = BuildPlaceList();
             }
+            if (!openedHome && ship.mainBody != null)
+            {
+                openSystems.Add(StarOf(ship.mainBody));
+                openedHome = true;
+            }
 
+            GUILayout.Label("Click + to see a star's planets.");
             scroll = GUILayout.BeginScrollView(scroll);
             foreach (KeyValuePair<CelestialBody, int> place in places)
             {
-                GUILayout.BeginHorizontal();
-                GUILayout.Space(place.Value * 18);
-                string label = Clean(place.Key.displayName);
-                if (IsStar(place.Key))
+                CelestialBody body = place.Key;
+                bool star = IsStar(body);
+                if (!star && !openSystems.Contains(StarOf(body)))
                 {
-                    label = "* " + label + " (star)";
+                    continue;
+                }
+                GUILayout.BeginHorizontal();
+                if (star)
+                {
+                    bool open = openSystems.Contains(body);
+                    if (GUILayout.Button(open ? "-" : "+", GUILayout.Width(28)))
+                    {
+                        if (open)
+                        {
+                            openSystems.Remove(body);
+                        }
+                        else
+                        {
+                            openSystems.Add(body);
+                        }
+                    }
+                }
+                else
+                {
+                    GUILayout.Space(place.Value * 18 + 10);
+                }
+                string label = Clean(body.displayName);
+                if (star)
+                {
+                    label = "* " + label;
                 }
                 if (GUILayout.Button(label))
                 {
-                    JumpToBody(ship, place.Key);
+                    JumpToBody(ship, body);
                 }
                 GUILayout.EndHorizontal();
             }
@@ -218,6 +250,18 @@ namespace HailMaryJump
                 return true;
             }
             return body.scaledBody != null && body.scaledBody.GetComponent("StarComponent") != null;
+        }
+
+        // The star a body belongs to (the body itself if it is a star).
+        private static CelestialBody StarOf(CelestialBody body)
+        {
+            CelestialBody b = body;
+            int guard = 0;
+            while (b != null && !IsStar(b) && !IsRoot(b) && guard++ < 20)
+            {
+                b = b.referenceBody;
+            }
+            return b ?? body;
         }
 
         private static bool IsRoot(CelestialBody body)
