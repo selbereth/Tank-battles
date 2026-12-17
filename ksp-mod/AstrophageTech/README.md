@@ -11,7 +11,19 @@ Works on its own; pairs with Galaxy Pack for Tau Ceti and Adrian. Uses KSP's own
 - **Petrova Line Scanner**: science in space. Try it near the Sun, Eve, Tau Ceti and Adrian.
 - **Astrophage Sample Jar**: science on the ground, in water and in low air. Try Eve and Adrian for Taumoeba.
 
+- **Beetle Probe**: a one-part robot ship with its own Spin Drive, radio, science storage and power. It flies itself.
+
+## Eridian ships (from Rocky's world, Erid)
+- **Blip-A** and **Eridian Scout**: one-part xenonite ships with Spin Drive engines. No crew needed.
+- Ready-made craft files are in `Ships/VAB`. Copy them to `Kerbal Space Program/Ships/VAB`, launch one, then press Alt+F12, open Cheats, and use Set Orbit to put it anywhere in space, for example around Erid.
+
+## Xenonite building parts
+- **Xenonite Girder, Panel, Beam and Hub**: super strong, super light, and almost unbreakable.
+- Engineers can carry them and build with them on EVA (KSP 1.12 EVA construction).
+- KSP has no xenonite texture, so they look like the normal parts. Their names and strength are xenonite.
+
 ## Install
 Copy the `AstrophageTech` folder into `Kerbal Space Program/GameData`.
+Galaxy Pack 1.4 adds Rocky's home system: 40 Eridani and the planet Erid.
 
-Version 1.0 (untested in game).
+Version 1.1: Beetle Probe, Eridian ships and xenonite parts (untested in game).
