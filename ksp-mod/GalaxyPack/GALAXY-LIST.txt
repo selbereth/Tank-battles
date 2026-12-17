@@ -50,3 +50,6 @@ Halraum: yellow star, ring 18, arm 3: Halraum b (Eve, 2324 km), Halraum c (Layth
 Uldiani: red dwarf, ring 19, arm 1: Uldiani b (Mun, 1236 km), Uldiani c (Tylo, 969 km)
 Gorluani: red dwarf, ring 19, arm 2: Gorluani b (Duna, 419 km), Gorluani c (Tylo, 2276 km)
 Nydiia: white star, ring 19, arm 3: Nydiia b (Moho, 2111 km), Nydiia c (Mun, 514 km), Nydiia d (Dres, 593 km)
+Juriar has a companion star, Selluion, that crashes into it. Then Juriar gets planets Juriar x and Juriar y.
+Fenluex has a companion star, Belara, that crashes into it. Then Fenluex gets planets Fenluex x and Fenluex y.
+Tatium has a companion star, Isloex, that crashes into it. Then Tatium gets planets Tatium x and Tatium y.

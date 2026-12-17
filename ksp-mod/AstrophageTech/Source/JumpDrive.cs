@@ -124,6 +124,10 @@ namespace HailMaryJump
             foreach (KeyValuePair<CelestialBody, int> place in places)
             {
                 CelestialBody body = place.Key;
+                if (IsGone(body))
+                {
+                    continue;
+                }
                 bool star = IsStar(body);
                 if (!star && !openSystems.Contains(StarOf(body)))
                 {
@@ -175,6 +179,11 @@ namespace HailMaryJump
 
         private void JumpToBody(Vessel ship, CelestialBody body)
         {
+            if (IsGone(body))
+            {
+                Message(Clean(body.displayName) + " is gone. It was destroyed!");
+                return;
+            }
             int index = FlightGlobals.Bodies.IndexOf(body);
             if (index < 0)
             {
@@ -250,6 +259,12 @@ namespace HailMaryJump
                 return true;
             }
             return body.scaledBody != null && body.scaledBody.GetComponent("StarComponent") != null;
+        }
+
+        // Bodies destroyed by a supernova or a star crash (Galaxy Pack) get a tiny sphere of influence.
+        private static bool IsGone(CelestialBody body)
+        {
+            return !IsRoot(body) && !double.IsInfinity(body.sphereOfInfluence) && body.sphereOfInfluence < body.Radius * 2.0;
         }
 
         // The star a body belongs to (the body itself if it is a star).

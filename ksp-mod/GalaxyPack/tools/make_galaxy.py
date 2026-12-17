@@ -315,6 +315,7 @@ def galaxy(used_slots):
     files = {}
     index = 3000
     summary = []
+    stars = []
     for ring, arm in slots[:50]:
         weight, kind, rgb, rad, mass, light = pick(rng, STAR_TYPES)
         sname = make_name(rng, names)
@@ -340,10 +341,44 @@ def galaxy(used_slots):
                            mean=round(rng.uniform(0, 6.28), 3))
             index += 1
             planets.append(f"{sname} {letter} ({template}, {r_km:.0f} km)")
-        text += "}\n"
-        files[f"{sname}.cfg"] = text
+        stars.append(dict(name=sname, kind=kind, text=text, planets=count))
         summary.append(f"{sname}: {kind}, ring {ring + 1}, arm {arm + 1}: " + ", ".join(planets))
-    return files, summary
+
+    # Star crashes: three stars get a companion star that slowly spirals in.
+    # When they crash (the HailMaryGalaxy plugin does this), the companion vanishes,
+    # the main star grows, and two hidden planets appear around it.
+    events = ["// Read by the HailMaryGalaxy plugin (Plugins/HailMaryGalaxy.dll).", "HAILMARY_GALAXY", "{"]
+    mergers = rng.sample([st for st in stars if st["kind"] != "blue giant"], 3)
+    for i, st in enumerate(mergers):
+        a = st["name"]
+        b = make_name(rng, names)
+        st["text"] += star(b, index, b, f"A small star spiralling into {a}. One day they will crash together!",
+                           dict(parent=a, sma=1.6e11, ecc=0, inc=0, mean=round(rng.uniform(0, 6.28), 3)),
+                           (1, 0.55, 0.35), radius=1.0e8, gm=SUN_GM * 0.5, intensity=0.3).replace(
+                               f"sphereOfInfluence = {STAR_SOI:.0f}", "sphereOfInfluence = 40000000000")
+        index += 1
+        newp = []
+        for j, (sma, template) in enumerate([(7.5e10, rng.choice(["Laythe", "Eve", "Duna"])), (1.05e11, "Jool")]):
+            desc, (rmin, rmax), gas = PLANET_KINDS[template]
+            r_m = round(rng.uniform(rmin, rmax) * 1000, -3)
+            letter = "xy"[j]
+            pname = a + letter.upper()
+            st["text"] += planet(pname, index, f"{a} {letter}", f"Born when {a} and {b} crashed together. " + desc,
+                                 template, a, sma, r_m, gee=round(0.8 * r_m / 6.0e6, 2) if gas else None,
+                                 ecc=0.01, inc=0, mean=round(rng.uniform(0, 6.28), 3))
+            index += 1
+            newp.append(pname)
+        events += ["\tMERGER", "\t{", f"\t\tprimary = {a}", f"\t\tcompanion = {b}",
+                   *[f"\t\tnewPlanet = {p}" for p in newp],
+                   f"\t\tstartYears = {0.2 + i * 1.0}", f"\t\tmergeYears = {1.7 + i * 1.0}", "\t}"]
+        summary.append(f"{a} has a companion star, {b}, that crashes into it. Then {a} gets planets {a} x and {a} y.")
+    for st in stars:
+        if st not in mergers:
+            events.append(f"\tsupernovaStar = {st['name']}")
+    events.append("}")
+    for st in stars:
+        files[f"{st['name']}.cfg"] = st["text"] + "}\n"
+    return files, summary, "\n".join(events) + "\n"
 
 
 def main():
@@ -354,9 +389,10 @@ def main():
     hand, used = handmade()
     for n, t in hand.items():
         write(os.path.join(SYSTEMS, n), t)
-    gal, summary = galaxy(used)
+    gal, summary, events = galaxy(used)
     for n, t in gal.items():
         write(os.path.join(GALAXY, n), t)
+    write(os.path.join(SYSTEMS, "GalaxyEvents.cfg"), events)
     write(os.path.join(ROOT, "GALAXY-LIST.txt"),
           "The 50 random star systems (made by tools/make_galaxy.py)\n\n" + "\n".join(summary) + "\n")
     print(f"{len(gal)} systems, {sum(t.count('Body') for t in gal.values())} bodies")
