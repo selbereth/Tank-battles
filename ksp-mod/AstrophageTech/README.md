@@ -22,8 +22,17 @@ Works on its own; pairs with Galaxy Pack for Tau Ceti and Adrian. Uses KSP's own
 - Engineers can carry them and build with them on EVA (KSP 1.12 EVA construction).
 - KSP has no xenonite texture, so they look like the normal parts. Their names and strength are xenonite.
 
+## Hail Mary Jump Drive (toolbar button)
+The new stars are very far away, so there's a jump button. In flight, click the orange
+button with a white sparkle on the toolbar (top right). A list of every star, planet and
+moon opens. Click one and your ship jumps into a safe orbit around it right away.
+If you set a planet or ship as your target, "Jump to target" takes you there
+(300 m from a ship). Stars put you a safe distance away so your ship doesn't burn up.
+It's a small code plugin, `Plugins/HailMaryJump.dll`. Its source is in `Source/JumpDrive.cs`.
+
 ## Install
 Copy the `AstrophageTech` folder into `Kerbal Space Program/GameData`.
 Galaxy Pack 1.4 adds Rocky's home system: 40 Eridani and the planet Erid.
 
 Version 1.1: Beetle Probe, Eridian ships and xenonite parts (untested in game).
+Version 1.2: Hail Mary Jump Drive toolbar button (untested in game).
